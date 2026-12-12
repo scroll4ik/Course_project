@@ -2,78 +2,42 @@
 
 namespace core {
 
-/**
- * @brief Перечисление кодов ошибок.
- * Каждому классу исключений выделен свой диапазон размером 100.
- */
-enum class ErrorCode : int {
-    // 0–99: AppException (Общие системные ошибки)
+enum class ErrorCode {
     UnknownError = 0,
-    SystemFailure = 1,
-    NotImplemented = 2,
 
-    // 100–199: FileIOException (Ошибки файлов и целостности данных)
-    FileError = 100,
-    FileOpenFailed = 101,
-    FileReadFailed = 102,
-    FileWriteFailed = 103,
-    FileCorrupted = 104,
-    InvalidFileHeader = 105,
-    BrokenReference = 106,
+    // Валидация данных: 1xx
+    ValidationError = 100,
+    EmptyValue,
+    NonPositiveValue,
+    ValueOutOfRange,
 
-    // 200–299: ValidationException (Ошибки валидации ввода)
-    ValidationError = 200,
-    EmptyValue = 201,
-    NonPositiveValue = 202,
-    InvalidDateFormat = 203,
-    InvalidCapacity = 204,
-    ValueOutOfRange = 205,
+    // Файлы: 2xx
+    FileError = 200,
+    FileNotOpen,
+    FileCorrupted,
 
-    // 300–399: EntityNotFoundException (Поиск сущностей)
-    EntityNotFound = 300,
-    TrainNotFound = 301,
-    TripNotFound = 302,
-    StationNotFound = 303,
-    UserNotFound = 304,
-    TicketNotFound = 305,
-    ParcelNotFound = 306,
+    // Хранилище в памяти: 3xx
+    StorageError = 300,
+    ContainerEmpty,
+    EntityNotFound,
+    DuplicateEntity,
+    NotFound,
 
-    // 400–499: AuthException (Авторизация и права доступа)
-    AuthError = 400,
-    InvalidCredentials = 401,
-    LoginAlreadyExists = 402,
-    AccessDenied = 403,
-    NotAuthenticated = 404,
-
-    // 500–599: BookingException (Билеты и посылки)
-    BookingError = 500,
-    NoSeatsAvailable = 501,
-    SeatAlreadyTaken = 502,
-    TripAlreadyDeparted = 503,
-    ReturnDeadlinePassed = 504,
-    ParcelWeightExceeded = 505,
-    CargoCapacityExceeded = 506,
-    WrongTrainServiceType = 507,
-    AlreadyCancelled = 508,
-
-    // 600–699: RouteNotFoundException (Маршрутизация и граф)
-    RouteNotFound = 600,
-    NoDirectRoute = 601,
-    NoCompositeRoute = 602,
-    SameOriginAndDestination = 603,
-    DisconnectedStations = 604,
-
-    // 700–799: UndoException (Механизм отмены действий)
-    UndoError = 700,
-    UndoHistoryEmpty = 701,
-    CommandRollbackFailed = 702,
-
-    // 800–899: ContainerException (Собственные контейнеры Ring и Graph)
-    ContainerError = 800,
-    ContainerEmpty = 801,
-    IndexOutOfBounds = 802,
-    DuplicateVertex = 803,
-    VertexNotFound = 804
+    // Бизнес-логика: 4xx
+    AuthFailed = 400,
+    BookingFailed,
+    NoFreeSeats
 };
+
+enum class ErrorCategory { Unknown, Validation, File, Storage, Logic };
+
+constexpr ErrorCategory categoryOf(ErrorCode code) noexcept {
+    const int value = static_cast<int>(code);
+    if (value >= 400) return ErrorCategory::Logic;
+    if (value >= 300) return ErrorCategory::Storage;
+    if (value >= 200) return ErrorCategory::File;
+    if (value >= 100) return ErrorCategory::Validation;
+    return ErrorCategory::Unknown;
+}
 
 } // namespace core
