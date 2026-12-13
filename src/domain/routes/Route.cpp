@@ -297,52 +297,6 @@ void Route::readText(std::istream& is) {
     validateConsistency();
 }
 
-void Route::writeBinary(std::ostream& os) const {
-    core::io::writeRaw(os, id);
-    core::io::writeRaw(os, getTrainId());
-    core::io::writeRaw(os, static_cast<std::uint8_t>(seatAccounting ? 1 : 0));
-    core::io::writeRaw(os, totalSeats);
-    core::io::writeRaw(os, freeSeats);
-    core::io::writeRaw(os, ticketPrice);
-    core::io::writeString(os, departureDate);
-    core::io::writeString(os, departureTime);
-    core::io::writeString(os, origin);
-    core::io::writeString(os, destination);
-}
 
-void Route::readBinary(std::istream& is) {
-    const int idValue = core::io::readRaw<int>(is);
-    const int trainValue = core::io::readRaw<int>(is);
-    const std::uint8_t accounting = core::io::readRaw<std::uint8_t>(is);
-    const int total = core::io::readRaw<int>(is);
-    const int freeCount = core::io::readRaw<int>(is);
-    const double price = core::io::readRaw<double>(is);
-    const std::string date = core::io::readString(is);
-    const std::string time = core::io::readString(is);
-    const std::string from = core::io::readString(is);
-    const std::string to = core::io::readString(is);
-    core::io::requireStream(is, "Route::readBinary");
-    if (accounting > 1) {
-        throw core::FileException("Недопустимое значение флага в файле",
-                                  core::ErrorCode::FileCorrupted, "Route::readBinary");
-    }
-    if (trainValue <= 0) {
-        throw core::ValidationException("ID поезда должен быть положительным",
-                                        core::ErrorCode::NonPositiveValue, "Route::trainId");
-    }
-
-    setId(idValue);
-    pendingTrainId = trainValue;
-    train = nullptr;
-    setTicketPrice(price);
-    setSeatAccounting(accounting == 1);
-    setTotalSeats(total);
-    setFreeSeats(freeCount);
-    setDepartureDate(date);
-    setDepartureTime(time);
-    setOrigin(from);
-    setDestination(to);
-    validateConsistency();
-}
 
 } // namespace domain

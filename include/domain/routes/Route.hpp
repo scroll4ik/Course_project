@@ -56,8 +56,6 @@ public:
 
     virtual void writeText(std::ostream& os) const;
     virtual void readText(std::istream& is);
-    virtual void writeBinary(std::ostream& os) const;
-    virtual void readBinary(std::istream& is);
 
     friend std::ostream& operator<<(std::ostream& os, const Route& r);
     friend std::istream& operator>>(std::istream& is, Route& r);

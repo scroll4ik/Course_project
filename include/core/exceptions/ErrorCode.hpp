@@ -15,6 +15,7 @@ enum class ErrorCode {
     FileError = 200,
     FileNotOpen,
     FileCorrupted,
+    FileOpenFailed,
 
     // Хранилище в памяти: 3xx
     StorageError = 300,
@@ -22,6 +23,8 @@ enum class ErrorCode {
     EntityNotFound,
     DuplicateEntity,
     NotFound,
+    VertexNotFound,
+    DuplicateVertex,
 
     // Бизнес-логика: 4xx
     AuthFailed = 400,

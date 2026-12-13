@@ -78,24 +78,5 @@ void PassengerTrain::readText(std::istream& is) {
     setBasePricePerKm(core::io::inputDouble(is, "", "PassengerTrain::basePricePerKm"));
 }
 
-void PassengerTrain::writeBinary(std::ostream& os) const {
-    Train::writeBinary(os);
-    core::io::writeRaw(os, totalSeats);
-    core::io::writeRaw(os, basePricePerKm);
-}
-
-void PassengerTrain::readBinary(std::istream& is) {
-    Train::readBinary(is);
-    const int seats = core::io::readRaw<int>(is);
-    const double price = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError,
-            "PassengerTrain::readBinary");
-    }
-    setTotalSeats(seats);
-    setBasePricePerKm(price);
-}
 
 } // namespace domain

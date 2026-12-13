@@ -61,16 +61,5 @@ void StoppingRoute::readText(std::istream& is) {
     setStopDurationMinutes(core::io::inputInt(is, "", "StoppingRoute::stopDurationMinutes"));
 }
 
-void StoppingRoute::writeBinary(std::ostream& os) const {
-    Route::writeBinary(os);
-    core::io::writeRaw(os, stopDurationMinutes);
-}
-
-void StoppingRoute::readBinary(std::istream& is) {
-    Route::readBinary(is);
-    const int value = core::io::readRaw<int>(is);
-    core::io::requireStream(is, "StoppingRoute::readBinary");
-    setStopDurationMinutes(value);
-}
 
 } // namespace domain

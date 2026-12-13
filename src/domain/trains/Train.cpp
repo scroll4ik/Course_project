@@ -13,7 +13,6 @@ namespace domain {
 namespace {
 
 
-
 void checkStream(std::istream& is, const char* field) {
     if (!is) {
         throw core::ValidationException(
@@ -106,27 +105,6 @@ void Train::readText(std::istream& is) {
     is >> *this;
 }
 
-void Train::writeBinary(std::ostream& os) const {
-    const std::uint32_t length = static_cast<std::uint32_t>(name.size());
-    core::io::writeRaw(os, id);
-    core::io::writeRaw(os, length);
-    os.write(name.data(), static_cast<std::streamsize>(length));
-    core::io::writeRaw(os, speed);
-}
 
-void Train::readBinary(std::istream& is) {
-    const int idValue = core::io::readRaw<int>(is);
-    const std::uint32_t length = core::io::readRaw<std::uint32_t>(is);
-    checkStream(is, "Train::readBinary");
-
-    std::string nameValue(length, '\0');
-    is.read(nameValue.data(), static_cast<std::streamsize>(length));
-    const double speedValue = core::io::readRaw<double>(is);
-    checkStream(is, "Train::readBinary");
-
-    setId(idValue);
-    setName(nameValue);
-    setSpeed(speedValue);
-}
 
 } // namespace domain

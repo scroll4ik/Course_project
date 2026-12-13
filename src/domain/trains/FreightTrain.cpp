@@ -71,23 +71,6 @@ void FreightTrain::readText(std::istream& is) {
     setBasePricePerKg(core::io::inputDouble(is, "", "FreightTrain::basePricePerKg"));
 }
 
-void FreightTrain::writeBinary(std::ostream& os) const {
-    Train::writeBinary(os);
-    core::io::writeRaw(os, maxLoadKg);
-    core::io::writeRaw(os, basePricePerKg);
-}
 
-void FreightTrain::readBinary(std::istream& is) {
-    Train::readBinary(is);
-    const double load = core::io::readRaw<double>(is);
-    const double price = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "FreightTrain::readBinary");
-    }
-    setMaxLoadKg(load);
-    setBasePricePerKg(price);
-}
 
 } // namespace domain

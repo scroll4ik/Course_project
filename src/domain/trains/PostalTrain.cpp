@@ -71,23 +71,5 @@ void PostalTrain::readText(std::istream& is) {
     setSupportsFragile(core::io::inputBool(is, "", "PostalTrain::supportsFragile"));
 }
 
-void PostalTrain::writeBinary(std::ostream& os) const {
-    FreightTrain::writeBinary(os);
-    core::io::writeRaw(os, maxParcelWeightKg);
-    core::io::writeRaw(os, static_cast<std::uint8_t>(supportsFragile ? 1 : 0));
-}
-
-void PostalTrain::readBinary(std::istream& is) {
-    FreightTrain::readBinary(is);
-    const double weight = core::io::readRaw<double>(is);
-    const std::uint8_t fragile = core::io::readRaw<std::uint8_t>(is);
-    if (!is || fragile > 1) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "PostalTrain::readBinary");
-    }
-    setMaxParcelWeightKg(weight);
-    setSupportsFragile(fragile == 1);
-}
 
 } // namespace domain

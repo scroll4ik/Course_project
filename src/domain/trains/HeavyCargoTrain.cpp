@@ -57,20 +57,5 @@ void HeavyCargoTrain::readText(std::istream& is) {
     setMaxParcelWeightKg(core::io::inputDouble(is, "", "HeavyCargoTrain::maxParcelWeightKg"));
 }
 
-void HeavyCargoTrain::writeBinary(std::ostream& os) const {
-    FreightTrain::writeBinary(os);
-    core::io::writeRaw(os, maxParcelWeightKg);
-}
-
-void HeavyCargoTrain::readBinary(std::istream& is) {
-    FreightTrain::readBinary(is);
-    const double weight = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "HeavyCargoTrain::readBinary");
-    }
-    setMaxParcelWeightKg(weight);
-}
 
 } // namespace domain

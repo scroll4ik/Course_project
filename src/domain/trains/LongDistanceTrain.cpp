@@ -72,23 +72,5 @@ void LongDistanceTrain::readText(std::istream& is) {
     setCarriageCount(core::io::inputInt(is, "", "LongDistanceTrain::carriageCount"));
 }
 
-void LongDistanceTrain::writeBinary(std::ostream& os) const {
-    PassengerTrain::writeBinary(os);
-    core::io::writeRaw(os, static_cast<int>(comfortClass));
-    core::io::writeRaw(os, carriageCount);
-}
-
-void LongDistanceTrain::readBinary(std::istream& is) {
-    PassengerTrain::readBinary(is);
-    const int cls = core::io::readRaw<int>(is);
-    const int carriages = core::io::readRaw<int>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "LongDistanceTrain::readBinary");
-    }
-    setComfortClass(comfortClassFromInt(cls));
-    setCarriageCount(carriages);
-}
 
 } // namespace domain

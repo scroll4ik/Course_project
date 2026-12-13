@@ -61,16 +61,5 @@ void PassThroughRoute::readText(std::istream& is) {
     setSkippedStations(core::io::inputInt(is, "", "PassThroughRoute::skippedStations"));
 }
 
-void PassThroughRoute::writeBinary(std::ostream& os) const {
-    Route::writeBinary(os);
-    core::io::writeRaw(os, skippedStations);
-}
-
-void PassThroughRoute::readBinary(std::istream& is) {
-    Route::readBinary(is);
-    const int value = core::io::readRaw<int>(is);
-    core::io::requireStream(is, "PassThroughRoute::readBinary");
-    setSkippedStations(value);
-}
 
 } // namespace domain

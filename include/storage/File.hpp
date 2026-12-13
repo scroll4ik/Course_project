@@ -1,48 +1,75 @@
-// include/storage/File.hpp
 #pragma once
 
 #include <fstream>
-#include <ios>
+#include <functional>
 #include <memory>
 #include <string>
-#include <type_traits>
+#include <vector>
+
+#include "core/exceptions/Exceptions.hpp"
 
 namespace storage {
-
-namespace detail {
-
-// Для полиморфных типов (Train) читаем unique_ptr<T>, для обычных — значение T
-template <typename T>
-using FileItem = std::conditional_t<std::is_polymorphic_v<T>, std::unique_ptr<T>, T>;
-
-} // namespace detail
 
 class File {
 public:
     explicit File(std::string path);
-    virtual ~File() noexcept;
+    ~File();
 
     File(const File&) = delete;
     File& operator=(const File&) = delete;
-    File(File&&) noexcept = default;
-    File& operator=(File&&) noexcept = default;
 
-    const std::string& getPath() const noexcept;
-    bool isOpen() const noexcept;
-    bool exists() const;
+    static bool exists(const std::string& path);
 
     void openRead();
-    void openWrite(bool append = false);
+    void openWrite();
     void close() noexcept;
+    bool isOpen() const noexcept;
+    const std::string& path() const noexcept { return filePath; }
 
-protected:
-    // Дополнительный флаг режима: binary для бинарного файла, 0 для текстового
-    virtual std::ios::openmode formatMode() const noexcept = 0;
+    // Формат: первая строка - число записей; затем для каждой записи тег типа и поля
+    template <typename T, typename Iterator>
+    void writeAll(Iterator first, Iterator last) {
+        requireOpen();
+        const auto count = static_cast<std::size_t>(std::distance(first, last));
+        stream << count << '\n';
+        for (; first != last; ++first) {
+            stream << static_cast<int>((*first)->kind()) << '\n';
+            (*first)->writeText(stream);
+            stream << '\n';
+        }
+        checkStream("запись");
+    }
 
-    void ensureOpen(const char* operation) const;
+    template <typename T>
+    std::vector<std::unique_ptr<T>> readAll(const std::function<std::unique_ptr<T>(int)>& factory) {
+        requireOpen();
+        std::size_t count = 0;
+        stream >> count;
+        checkStream("чтение заголовка");
 
-    std::string path;
-    std::fstream stream;
+        std::vector<std::unique_ptr<T>> result;
+        result.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            int tag = 0;
+            stream >> tag;
+            checkStream("чтение типа записи");
+
+            auto item = factory(tag);
+            if (!item) throwCorrupted("неизвестный тип записи");
+            item->readText(stream);
+            checkStream("чтение записи");
+            result.push_back(std::move(item));
+        }
+        return result;
+    }
+
+private:
+    void requireOpen() const;
+    void checkStream(const char* action) const;
+    [[noreturn]] void throwCorrupted(const char* what) const;
+
+    std::string filePath;
+    mutable std::fstream stream;
 };
 
 } // namespace storage

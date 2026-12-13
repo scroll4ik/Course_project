@@ -56,20 +56,4 @@ void CommuterTrain::readText(std::istream& is) {
     setFlatFee(core::io::inputDouble(is, "", "CommuterTrain::flatFee"));
 }
 
-void CommuterTrain::writeBinary(std::ostream& os) const {
-    PassengerTrain::writeBinary(os);
-    core::io::writeRaw(os, flatFee);
-}
-
-void CommuterTrain::readBinary(std::istream& is) {
-    PassengerTrain::readBinary(is);
-    const double fee = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "CommuterTrain::readBinary");
-    }
-    setFlatFee(fee);
-}
-
 } // namespace domain

@@ -1,94 +1,75 @@
-// src/storage/ScheduleStorage.cpp
 #include "storage/ScheduleStorage.hpp"
 
-#include <filesystem>
-#include <unordered_map>
+#include <utility>
 
 #include "core/exceptions/Exceptions.hpp"
-#include "storage/TextFile.hpp"
+#include "storage/File.hpp"
 
 namespace storage {
 
-namespace fs = std::filesystem;
+ScheduleStorage::ScheduleStorage(std::string dir, TrainFactory trains, RouteFactory routes)
+    : dataDir(std::move(dir)),
+      trainFactory(std::move(trains)),
+      routeFactory(std::move(routes)) {}
 
-ScheduleStorage::ScheduleStorage(std::string dataDir,
-                                 TrainFactory trainFactory,
-                                 RouteFactory routeFactory)
-    : dataDir(std::move(dataDir)),
-      trainFactory(std::move(trainFactory)),
-      routeFactory(std::move(routeFactory)) {}
+std::string ScheduleStorage::trainsPath() const { return dataDir + "/trains.txt"; }
+std::string ScheduleStorage::stationsPath() const { return dataDir + "/stations.txt"; }
+std::string ScheduleStorage::routesPath() const { return dataDir + "/routes.txt"; }
 
-std::string ScheduleStorage::trainFilePath(int kindTag) const {
-    return dataDir + "/trains_type_" + std::to_string(kindTag) + ".txt";
-}
-
-std::string ScheduleStorage::routeFilePath() const {
-    return dataDir + "/routes.txt";
-}
-
-void ScheduleStorage::saveTrainsText(
-    const std::vector<std::unique_ptr<domain::Train>>& trains) const {
-    fs::create_directories(dataDir);
-
-    std::unordered_map<int, std::vector<const domain::Train*>> grouped;
-    for (const auto& t : trains) {
-        grouped[static_cast<int>(t->kind())].push_back(t.get());
-    }
-
-    for (const auto& [tag, list] : grouped) {
-        TextFile<domain::Train> file(trainFilePath(tag), trainFactory);
-        file.openWrite();
-        for (const auto* t : list) {
-            file << *t;
-        }
-        file.close();
-    }
-}
-
-std::vector<std::unique_ptr<domain::Train>> ScheduleStorage::loadTrainsText() const {
-    std::vector<std::unique_ptr<domain::Train>> result;
-    for (int tag = 1; tag <= 10; ++tag) {
-        const std::string path = trainFilePath(tag);
-        if (!fs::exists(path)) continue;
-
-        TextFile<domain::Train> file(path, trainFactory);
-        file.openRead();
-        auto part = file.readAll();
-        file.close();
-
-        for (auto& t : part) result.push_back(std::move(t));
-    }
-    return result;
-}
-
-void ScheduleStorage::saveRoutesText(
-    const std::vector<std::unique_ptr<domain::Route>>& routes) const {
-    fs::create_directories(dataDir);
-    TextFile<domain::Route> file(routeFilePath(), routeFactory);
+void ScheduleStorage::saveTrainsText(const TrainList& trains) const {
+    File file(trainsPath());
     file.openWrite();
-    file.writeAll(routes.begin(), routes.end());
-    file.close();
+    file.writeAll<domain::Train>(trains.begin(), trains.end());
 }
 
-std::vector<std::unique_ptr<domain::Route>> ScheduleStorage::loadRoutesText(
-    const std::vector<std::unique_ptr<domain::Train>>& trains) const {
-    std::unordered_map<int, domain::Train*> index;
-    for (const auto& t : trains) {
-        index[t->getId()] = t.get();
-    }
-
-    TextFile<domain::Route> file(routeFilePath(), routeFactory);
+ScheduleStorage::TrainList ScheduleStorage::loadTrainsText() const {
+    if (!File::exists(trainsPath())) return {};
+    File file(trainsPath());
     file.openRead();
-    auto routes = file.readAll();
-    file.close();
+    return file.readAll<domain::Train>(trainFactory);
+}
 
-    for (auto& r : routes) {
-        auto it = index.find(r->getPendingTrainId());
-        if (it == index.end()) {
-            throw core::StorageException("Поезд для маршрута не найден среди загруженных",
-                                         core::ErrorCode::NotFound, "ScheduleStorage::loadRoutesText");
+void ScheduleStorage::saveStationsText(const StationList& stations) const {
+    File file(stationsPath());
+    file.openWrite();
+    file.writeAll<domain::Station>(stations.begin(), stations.end());
+}
+
+ScheduleStorage::StationList ScheduleStorage::loadStationsText(StationFactory factory) const {
+    if (!File::exists(stationsPath())) return {};
+    File file(stationsPath());
+    file.openRead();
+    return file.readAll<domain::Station>(factory);
+}
+
+void ScheduleStorage::saveRoutesText(const RouteList& routes) const {
+    File file(routesPath());
+    file.openWrite();
+    file.writeAll<domain::Route>(routes.begin(), routes.end());
+}
+
+ScheduleStorage::RouteList ScheduleStorage::loadRoutesText(const TrainList& trains) const {
+    if (!File::exists(routesPath())) return {};
+
+    File file(routesPath());
+    file.openRead();
+    RouteList routes = file.readAll<domain::Route>(routeFactory);
+
+    for (auto& route : routes) {
+        domain::Train* found = nullptr;
+        for (const auto& train : trains) {
+            if (train->getId() == route->getPendingTrainId()) {
+                found = train.get();
+                break;
+            }
         }
-        r->bindTrain(it->second);
+        if (!found) {
+            throw core::StorageException(
+                "Маршрут ссылается на несуществующий поезд ID " +
+                    std::to_string(route->getPendingTrainId()),
+                core::ErrorCode::NotFound, "ScheduleStorage::loadRoutesText");
+        }
+        route->bindTrain(found);
     }
     return routes;
 }

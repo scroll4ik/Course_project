@@ -22,8 +22,7 @@ public:
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
-    void writeBinary(std::ostream& os) const override;
-    void readBinary(std::istream& is) override;
+
 
     friend std::ostream& operator<<(std::ostream& os, const StoppingRoute& r);
     friend std::istream& operator>>(std::istream& is, StoppingRoute& r);

@@ -60,20 +60,4 @@ void HighSpeedTrain::readText(std::istream& is) {
     setSpeedMultiplier(core::io::inputDouble(is, "", "HighSpeedTrain::speedMultiplier"));
 }
 
-void HighSpeedTrain::writeBinary(std::ostream& os) const {
-    LongDistanceTrain::writeBinary(os);
-    core::io::writeRaw(os, speedMultiplier);
-}
-
-void HighSpeedTrain::readBinary(std::istream& is) {
-    LongDistanceTrain::readBinary(is);
-    const double value = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "HighSpeedTrain::readBinary");
-    }
-    setSpeedMultiplier(value);
-}
-
 } // namespace domain

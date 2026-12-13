@@ -60,20 +60,4 @@ void ExpressMailTrain::readText(std::istream& is) {
     setUrgencyMultiplier(core::io::inputDouble(is, "", "ExpressMailTrain::urgencyMultiplier"));
 }
 
-void ExpressMailTrain::writeBinary(std::ostream& os) const {
-    PostalTrain::writeBinary(os);
-    core::io::writeRaw(os, urgencyMultiplier);
-}
-
-void ExpressMailTrain::readBinary(std::istream& is) {
-    PostalTrain::readBinary(is);
-    const double value = core::io::readRaw<double>(is);
-    if (!is) {
-        throw core::ValidationException(
-            "Ошибка чтения данных: файл повреждён или закончился",
-            core::ErrorCode::ValidationError, "ExpressMailTrain::readBinary");
-    }
-    setUrgencyMultiplier(value);
-}
-
 } // namespace domain   

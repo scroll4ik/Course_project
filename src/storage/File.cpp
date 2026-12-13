@@ -1,54 +1,59 @@
-// src/storage/File.cpp
 #include "storage/File.hpp"
 
-#include "core/exceptions/Exceptions.hpp"
+#include <filesystem>
 
 namespace storage {
 
-File::File(std::string path) : path(std::move(path)) {}
+namespace fs = std::filesystem;
 
-File::~File() noexcept { close(); }
+File::File(std::string path) : filePath(std::move(path)) {}
 
-const std::string& File::getPath() const noexcept { return path; }
+File::~File() { close(); }
 
-bool File::isOpen() const noexcept { return stream.is_open(); }
+bool File::exists(const std::string& path) { return fs::exists(path); }
 
-bool File::exists() const {
-    std::ifstream probe(path);
-    return probe.good();
-}
-
-void File:: openRead() {
+void File::openRead() {
     close();
-    stream.clear();
-    stream.open(path, std::ios::in | formatMode());
+    stream.open(filePath, std::ios::in);
     if (!stream.is_open()) {
-        throw core::FileException("Не удалось открыть файл для чтения: " + path,
-                                  core::ErrorCode::FileError, "File::openRead");
+        throw core::FileException("Не удалось открыть файл для чтения: " + filePath,
+                                  core::ErrorCode::FileOpenFailed, "File::openRead");
     }
 }
 
-void File::openWrite(bool append) {
+void File::openWrite() {
     close();
-    stream.clear();
-    const std::ios::openmode mode =
-        std::ios::out | formatMode() | (append ? std::ios::app : std::ios::trunc);
-    stream.open(path, mode);
+    const fs::path parent = fs::path(filePath).parent_path();
+    if (!parent.empty()) fs::create_directories(parent);
+
+    stream.open(filePath, std::ios::out | std::ios::trunc);
     if (!stream.is_open()) {
-        throw core::FileException("Не удалось открыть файл для записи: " + path,
-                                  core::ErrorCode::FileError, "File::openWrite");
+        throw core::FileException("Не удалось открыть файл для записи: " + filePath,
+                                  core::ErrorCode::FileOpenFailed, "File::openWrite");
     }
 }
 
 void File::close() noexcept {
     if (stream.is_open()) stream.close();
+    stream.clear();
 }
 
-void File::ensureOpen(const char* operation) const {
+bool File::isOpen() const noexcept { return stream.is_open(); }
+
+void File::requireOpen() const {
     if (!stream.is_open()) {
-        throw core::FileException("Файл не открыт: " + path,
-                                  core::ErrorCode::FileError, operation);
+        throw core::FileException("Файл не открыт: " + filePath,
+                                  core::ErrorCode::FileOpenFailed, "File::requireOpen");
     }
+}
+
+void File::checkStream(const char* action) const {
+    if (stream.fail()) throwCorrupted(action);
+}
+
+void File::throwCorrupted(const char* what) const {
+    throw core::FileException(std::string("Файл повреждён (") + what + "): " + filePath,
+                              core::ErrorCode::FileCorrupted, "File");
 }
 
 } // namespace storage
