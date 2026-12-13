@@ -31,21 +31,6 @@ void Station::printTableHeader(std::ostream& os) const {
     core::io::printCell(os, "Тип", 13);
 }
 
-void Station::printRow(std::ostream& os) const {
-    os << '|';
-    core::io::printCell(os, std::to_string(id), 5);
-    core::io::printCell(os, name, 20);
-    core::io::printCell(os, city, 16);
-    core::io::printCell(os, kind() == StationKind::Passenger ? "Пассажирская" : "Грузовая", 13);
-}
-
-void Station::readFields(std::istream& is) {
-    id = core::io::inputInt(is, "ID станции: ", "Station::id", 1);
-    name = core::io::inputLine(is, "Название: ", "Station::name");
-    city = core::io::inputLine(is, "Город: ", "Station::city");
-    validate();
-}
-
 void Station::writeText(std::ostream& os) const {
     os << id << '\n' << name << '\n' << city;
 }
@@ -57,6 +42,20 @@ void Station::readText(std::istream& is) {
     validate();
 }
 
+std::ostream& operator<<(std::ostream& os, const Station& s) {
+    os << '|';
+    core::io::printCell(os, std::to_string(s.id), 5);
+    core::io::printCell(os, s.name, 20);
+    core::io::printCell(os, s.city, 16);
+    return os;
+}
+
+std::istream& operator>>(std::istream& is, Station& s) {
+    s.id = core::io::inputInt(is, "ID станции: ", "Station::id", 1);
+    s.name = core::io::inputLine(is, "Название станции: ", "Station::name");
+    s.city = core::io::inputLine(is, "Город: ", "Station::city");
+    return is;
+}
 
 
 } // namespace domain

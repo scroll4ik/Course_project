@@ -14,11 +14,10 @@ public:
 
     StationKind kind() const noexcept override { return StationKind::Freight; }
     void printTableHeader(std::ostream& os) const override;
-    void printRow(std::ostream& os) const override;
-    void readFields(std::istream& is) override;
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
-
+    friend std::ostream& operator<<(std::ostream& os, const FreightStation& s);
+    friend std::istream& operator>>(std::istream& is, FreightStation& s);
 private:
     void validateCapacity() const;
     double warehouseCapacityKg = 1.0;

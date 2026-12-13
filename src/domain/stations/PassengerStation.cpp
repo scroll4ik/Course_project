@@ -25,17 +25,6 @@ void PassengerStation::printTableHeader(std::ostream& os) const {
     core::io::printCell(os, "Платформы", 10);
 }
 
-void PassengerStation::printRow(std::ostream& os) const {
-    Station::printRow(os);
-    core::io::printCell(os, std::to_string(platforms), 10);
-}
-
-void PassengerStation::readFields(std::istream& is) {
-    Station::readFields(is);
-    platforms = core::io::inputInt(is, "Число платформ: ", "PassengerStation::platforms", 1);
-    validatePlatforms();
-}
-
 void PassengerStation::writeText(std::ostream& os) const {
     Station::writeText(os);
     os << '\n' << platforms;
@@ -47,6 +36,17 @@ void PassengerStation::readText(std::istream& is) {
     validatePlatforms();
 }
 
+std::ostream& operator<<(std::ostream& os, const PassengerStation& s) {
+    os << static_cast<const Station&>(s);
+    core::io::printCell(os, std::to_string(s.platforms), 10);
+    return os;
+}
 
+std::istream& operator>>(std::istream& is, PassengerStation& s) {
+    is >> static_cast<Station&>(s);
+    s.platforms = core::io::inputInt(is, "Число платформ: ", "PassengerStation::platforms", 1);
+    s.validate();
+    return is;
+}
 
 } // namespace domain

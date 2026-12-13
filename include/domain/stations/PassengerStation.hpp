@@ -14,11 +14,10 @@ public:
 
     StationKind kind() const noexcept override { return StationKind::Passenger; }
     void printTableHeader(std::ostream& os) const override;
-    void printRow(std::ostream& os) const override;
-    void readFields(std::istream& is) override;
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
-
+    friend std::ostream& operator<<(std::ostream& os, const PassengerStation& s);
+    friend std::istream& operator>>(std::istream& is, PassengerStation& s);
 private:
     void validatePlatforms() const;
     int platforms = 1;

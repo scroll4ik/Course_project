@@ -20,14 +20,10 @@ public:
 
     virtual StationKind kind() const noexcept = 0;
     virtual void printTableHeader(std::ostream& os) const;
-    virtual void printRow(std::ostream& os) const;
-    virtual void readFields(std::istream& is);
-
     virtual void writeText(std::ostream& os) const;
     virtual void readText(std::istream& is);
-
-    friend std::ostream& operator<<(std::ostream& os, const Station& s) { s.printRow(os); return os; }
-    friend std::istream& operator>>(std::istream& is, Station& s) { s.readFields(is); return is; }
+    friend std::ostream& operator<<(std::ostream& os, const Station& s); 
+    friend std::istream& operator>>(std::istream& is, Station& s);
 
 protected:
     void validate() const;

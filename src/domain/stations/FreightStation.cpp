@@ -25,17 +25,6 @@ void FreightStation::printTableHeader(std::ostream& os) const {
     core::io::printCell(os, "Склад (кг)", 12);
 }
 
-void FreightStation::printRow(std::ostream& os) const {
-    Station::printRow(os);
-    core::io::printCell(os, core::io::formatDouble(warehouseCapacityKg, 1), 12);
-}
-
-void FreightStation::readFields(std::istream& is) {
-    Station::readFields(is);
-    warehouseCapacityKg = core::io::inputDouble(is, "Вместимость склада (кг): ",
-                                                "FreightStation::warehouseCapacityKg", 0.1);
-    validateCapacity();
-}
 
 void FreightStation::writeText(std::ostream& os) const {
     Station::writeText(os);
@@ -48,6 +37,19 @@ void FreightStation::readText(std::istream& is) {
     validateCapacity();
 }
 
+std::ostream& operator<<(std::ostream& os, const FreightStation& s) {
+    os << static_cast<const Station&>(s);
+    core::io::printCell(os, core::io::formatDouble(s.warehouseCapacityKg, 1), 12);
+    return os;
+}
+
+std::istream& operator>>(std::istream& is, FreightStation& s) {
+    is >> static_cast<Station&>(s);
+    s.warehouseCapacityKg = core::io::inputDouble(is, "Вместимость склада (т): ",
+                                                 "FreightStation::capacity", 0.1);
+    s.validate();
+    return is;
+}
 
 
 } // namespace domain
