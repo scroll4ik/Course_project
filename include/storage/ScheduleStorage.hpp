@@ -1,6 +1,6 @@
+// include/storage/ScheduleStorage.hpp
 #pragma once
 
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -11,34 +11,32 @@
 
 namespace storage {
 
+// Файлы данных: users.txt, stations.txt и по одному файлу на каждый вид рейса (routes_*.txt)
 class ScheduleStorage {
 public:
     using StationList = std::vector<std::unique_ptr<domain::Station>>;
     using RouteList = std::vector<std::unique_ptr<domain::Route>>;
-
-    using StationFactory = std::function<std::unique_ptr<domain::Station>(int)>;
-    using RouteFactory = std::function<std::unique_ptr<domain::Route>(int)>;
-
-    ScheduleStorage(std::string dataDir, RouteFactory routeFactory);
-
-    void saveStationsText(const StationList& stations) const;
-    StationList loadStationsText(StationFactory factory) const;
-
-    void saveRoutesText(const RouteList& routes) const;
-    // Станции нужны, чтобы восстановить указатели рейса по ID
-    RouteList loadRoutesText(const StationList& stations) const;
     using PersonList = std::vector<std::unique_ptr<domain::Person>>;
-    using PersonFactory = std::function<std::unique_ptr<domain::Person>(int)>;
+
+    explicit ScheduleStorage(std::string dataDir);
 
     void savePersonsText(const PersonList& persons) const;
-    PersonList loadPersonsText(PersonFactory factory) const;
+    PersonList loadPersonsText() const;
+
+    void saveStationsText(const StationList& stations) const;
+    StationList loadStationsText() const;
+
+    // Сохраняет из общего списка только рейсы вида kind
+    void saveRoutesText(domain::RouteKind kind, const RouteList& routes) const;
+    // Дописывает в routes рейсы вида kind; станции нужны, чтобы восстановить указатели по ID
+    void loadRoutesText(domain::RouteKind kind, const StationList& stations, RouteList& routes) const;
+
 private:
     std::string personsPath() const;
     std::string stationsPath() const;
-    std::string routesPath() const;
+    std::string routesPath(domain::RouteKind kind) const;
 
     std::string dataDir;
-    RouteFactory routeFactory;
 };
 
 } // namespace storage

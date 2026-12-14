@@ -8,12 +8,7 @@
 
 namespace core {
 
-/**
- * @brief Кольцевой двусвязный список без головы и хвоста.
- *
- * Позиция задаётся курсором current и счётчиком count.
- * Диапазон [begin(), end()) — линейный обход кольца ровно count шагов от курсора.
- */
+
 template <typename T>
 class CircularList {
 private:

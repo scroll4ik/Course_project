@@ -20,6 +20,11 @@ enum class RouteKind {
     Night = 6
 };
 
+// Все виды рейсов: по этому списку идут загрузка и сохранение (у каждого вида свой файл)
+inline constexpr RouteKind kAllRouteKinds[] = {
+    RouteKind::Commuter, RouteKind::LongDistance, RouteKind::ExpressCommuter,
+    RouteKind::ZoneCommuter, RouteKind::HighSpeed, RouteKind::Night};
+
 // Рейс: поезд с названием и скоростью проходит упорядоченную цепочку станций.
 // Первая станция - отправление, последняя - прибытие.
 // Сесть и выйти можно там, где рейс останавливается: на вокзалах - любой рейс,
