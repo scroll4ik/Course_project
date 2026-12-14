@@ -140,9 +140,9 @@ public:
 private:
     void checkNotEmpty() const {
         if (empty()) {
-            throw ContainerException("Кольцевой список пуст",
-                                     ErrorCode::ContainerEmpty,
-                                     "CircularList");
+            throw StorageException("Кольцевой список пуст",
+                                   ErrorCode::ContainerEmpty,
+                                   "CircularList");
         }
     }
 

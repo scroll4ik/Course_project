@@ -1,51 +1,75 @@
 // include/domain/routes/Route.hpp
 #pragma once
 
+#include <cstddef>
+#include <functional>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace domain {
 
-class Train;
+class Station;
 
 enum class RouteKind {
-    Stopping = 1,
-    PassThrough = 2
+    Commuter = 1,
+    LongDistance = 2,
+    ExpressCommuter = 3,
+    ZoneCommuter = 4,
+    HighSpeed = 5,
+    Night = 6
 };
 
+// Рейс: поезд с названием и скоростью проходит упорядоченную цепочку станций.
+// Первая станция - отправление, последняя - прибытие.
+// Сесть и выйти можно там, где рейс останавливается: на вокзалах - любой рейс,
+// на станциях - только зональный пригородный.
+// Route не владеет станциями: хранит только указатели, а в файл пишет их ID.
+// После чтения указатели восстанавливаются через bindStations.
 class Route {
 public:
+    static constexpr std::size_t npos = static_cast<std::size_t>(-1);
+
     Route();
-    Route(int id, Train* train,
-          const std::string& origin, const std::string& destination,
-          const std::string& departureDate, const std::string& departureTime,
-          double ticketPrice, bool seatAccounting, int totalSeats);
+    // [не используется] Route(int id, const std::string& trainName, double speed,
+          // const std::vector<Station*>& stations,
+          // const std::string& departureDate, const std::string& departureTime,
+          // double ticketPrice, bool seatAccounting, int totalSeats);
     virtual ~Route() noexcept = default;
 
     int getId() const noexcept;
-    Train* getTrain() const noexcept;
-    int getTrainId() const noexcept;
-    int getPendingTrainId() const noexcept;
-    const std::string& getOrigin() const noexcept;
-    const std::string& getDestination() const noexcept;
+    const std::string& getTrainName() const noexcept;
+    // [не используется] double getSpeed() const noexcept;
+
+    const std::vector<Station*>& getStations() const noexcept;
+    const std::vector<int>& getPendingStationIds() const noexcept;
+    const std::string& getOrigin() const;        // название первой станции
+    const std::string& getDestination() const;   // название последней станции
+
     const std::string& getDepartureDate() const noexcept;
     const std::string& getDepartureTime() const noexcept;
     double getTicketPrice() const noexcept;
     bool isSeatAccounting() const noexcept;
     int getTotalSeats() const noexcept;
     int getFreeSeats() const noexcept;
-
+    
     void setId(int id);
-    void setTrain(Train* train);
-    void bindTrain(Train* train);
-    void setOrigin(const std::string& origin);
-    void setDestination(const std::string& destination);
+    void setTrainName(const std::string& trainName);
+    void setSpeed(double speed);
+    void setStations(const std::vector<Station*>& stations);
+    void bindStations(const std::vector<Station*>& stations);
     void setDepartureDate(const std::string& departureDate);
     void setDepartureTime(const std::string& departureTime);
     void setTicketPrice(double ticketPrice);
     void setSeatAccounting(bool seatAccounting);
     void setTotalSeats(int totalSeats);
     void setFreeSeats(int freeSeats);
+    
+    // Работа с цепочкой станций
+    bool visits(const Station* station) const noexcept;
+    std::size_t indexOf(int stationId) const noexcept;          // npos, если станции нет
+    double priceBetween(std::size_t from, std::size_t to) const; // цена участка по числу перегонов
+    bool stopsAt(std::size_t index) const noexcept;              // можно ли сесть/выйти на станции
 
     bool hasFreeSeats(int count = 1) const noexcept;
     void bookSeats(int count);
@@ -57,18 +81,26 @@ public:
     virtual void writeText(std::ostream& os) const;
     virtual void readText(std::istream& is);
 
+    // Поиск станции по ID нужен для смены цепочки станций
+    using StationFinder = std::function<Station*(int)>;
+    virtual void edit(const StationFinder& findStation);
+
     friend std::ostream& operator<<(std::ostream& os, const Route& r);
     friend std::istream& operator>>(std::istream& is, Route& r);
-
+    double calculatePriceAdvanced(std::size_t from, std::size_t to,
+                              double seasonalMultiplier, bool isDiscountEligible) const;
 protected:
     void validateConsistency() const;
 
 private:
+    static void checkStationIds(const std::vector<int>& ids);
+    void checkEndpoints(const std::vector<Station*>& list) const;  // начало и конец - остановки
+
     int id;
-    Train* train;
-    int pendingTrainId;
-    std::string origin;
-    std::string destination;
+    std::string trainName;
+    double speed;
+    std::vector<Station*> stations;
+    std::vector<int> pendingStationIds;
     std::string departureDate;
     std::string departureTime;
     double ticketPrice;

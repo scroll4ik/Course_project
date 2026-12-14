@@ -7,10 +7,10 @@
 
 namespace domain {
 
-Station::Station(int id, std::string name, std::string city)
-    : id(id), name(std::move(name)), city(std::move(city)) {
-    validate();
-}
+// [не используется] Station::Station(int id, std::string name, std::string city)
+//     : id(id), name(std::move(name)), city(std::move(city)) {
+//     validate();
+// }
 
 void Station::validate() const {
     if (id <= 0) {
@@ -28,7 +28,6 @@ void Station::printTableHeader(std::ostream& os) const {
     core::io::printCell(os, "ID", 5);
     core::io::printCell(os, "Станция", 20);
     core::io::printCell(os, "Город", 16);
-    core::io::printCell(os, "Тип", 13);
 }
 
 void Station::writeText(std::ostream& os) const {
@@ -58,4 +57,13 @@ std::istream& operator>>(std::istream& is, Station& s) {
 }
 
 
-} // namespace domain
+void Station::edit() {
+    std::cout << "Что изменить:\n1. Название\n2. Город\n0. Отмена\n";
+    switch (core::io::inputInt(std::cin, "Выбор: ", "Station::edit", 0, 2)) {
+        case 1: name = core::io::inputLine(std::cin, "Новое название станции: ", "Station::name"); break;
+        case 2: city = core::io::inputLine(std::cin, "Новый город: ", "Station::city"); break;
+        default: break;
+    }
+}
+
+} // namespace domain
