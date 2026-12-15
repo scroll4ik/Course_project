@@ -9,18 +9,11 @@ namespace domain {
 class ExpressCommuterRoute : public CommuterRoute {
 public:
     ExpressCommuterRoute();
-    // [не используется] ExpressCommuterRoute(int id, const std::string& trainName, double speed,
-                         // const std::vector<Station*>& stations,
-                         // const std::string& departureDate, const std::string& departureTime,
-                         // double ticketPrice, bool seatAccounting, int totalSeats,
-                         // double flatFee, double surchargePercent);
-
-    // [не используется] double getSurchargePercent() const noexcept;
-    void setSurchargePercent(double surchargePercent);
 
     RouteKind kind() const noexcept override;
+    double priceBetween(const std::string& from, const std::string& to) const override;  // + надбавка, %
     void printTableHeader(std::ostream& os) const override;
-    void edit(const StationFinder& findStation) override;
+    void edit() override;
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
@@ -29,6 +22,8 @@ public:
     friend std::istream& operator>>(std::istream& is, ExpressCommuterRoute& r);
 
 private:
+    void setSurchargePercent(double surchargePercent);
+
     double surchargePercent;
 };
 

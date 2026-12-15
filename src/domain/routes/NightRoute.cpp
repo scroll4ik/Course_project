@@ -9,19 +9,6 @@ namespace domain {
 
 NightRoute::NightRoute() : LongDistanceRoute(), bedLinenFee(0.0) {}
 
-// [не используется] NightRoute::NightRoute(int id, const std::string& trainName, double speed,
-//                        const std::vector<Station*>& stations,
-//                        const std::string& departureDate, const std::string& departureTime,
-//                        double ticketPrice, bool seatAccounting, int totalSeats,
-//                        ComfortClass comfortClass, int carriageCount, double bedLinenFee)
-//     : LongDistanceRoute(id, trainName, speed, stations, departureDate, departureTime,
-//                        ticketPrice, seatAccounting, totalSeats, comfortClass, carriageCount),
-//       bedLinenFee(0.0) {
-//     setBedLinenFee(bedLinenFee);
-// }
-
-// [не используется] double NightRoute::getBedLinenFee() const noexcept { return bedLinenFee; }
-
 void NightRoute::setBedLinenFee(double bedLinenFee) {
     if (bedLinenFee < 0.0) {
         throw core::ValidationException("Плата за бельё не может быть отрицательной",
@@ -32,15 +19,19 @@ void NightRoute::setBedLinenFee(double bedLinenFee) {
 
 RouteKind NightRoute::kind() const noexcept { return RouteKind::Night; }
 
+double NightRoute::priceBetween(const std::string& from, const std::string& to) const {
+    return LongDistanceRoute::priceBetween(from, to) + bedLinenFee;
+}
+
 void NightRoute::printTableHeader(std::ostream& os) const {
     LongDistanceRoute::printTableHeader(os);
     core::io::printCell(os, "Бельё", 8);
 }
 
-void NightRoute::edit(const StationFinder& findStation) {
+void NightRoute::edit() {
     std::cout << "Что изменить:\n1. Поля рейса дальнего следования\n2. Плата за бельё\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "NightRoute::edit", 0, 2)) {
-        case 1: LongDistanceRoute::edit(findStation); break;
+        case 1: LongDistanceRoute::edit(); break;
         case 2: setBedLinenFee(core::io::inputDouble(std::cin, "Плата за бельё (новое значение): ", "NightRoute::bedLinenFee", 0.0)); break;
         default: break;
     }

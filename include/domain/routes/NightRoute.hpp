@@ -9,18 +9,11 @@ namespace domain {
 class NightRoute : public LongDistanceRoute {
 public:
     NightRoute();
-    // [не используется] NightRoute(int id, const std::string& trainName, double speed,
-               // const std::vector<Station*>& stations,
-               // const std::string& departureDate, const std::string& departureTime,
-               // double ticketPrice, bool seatAccounting, int totalSeats,
-               // ComfortClass comfortClass, int carriageCount, double bedLinenFee);
-
-    // [не используется] double getBedLinenFee() const noexcept;
-    void setBedLinenFee(double bedLinenFee);
 
     RouteKind kind() const noexcept override;
+    double priceBetween(const std::string& from, const std::string& to) const override;  // + плата за бельё
     void printTableHeader(std::ostream& os) const override;
-    void edit(const StationFinder& findStation) override;
+    void edit() override;
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
@@ -29,6 +22,8 @@ public:
     friend std::istream& operator>>(std::istream& is, NightRoute& r);
 
 private:
+    void setBedLinenFee(double bedLinenFee);
+
     double bedLinenFee;
 };
 

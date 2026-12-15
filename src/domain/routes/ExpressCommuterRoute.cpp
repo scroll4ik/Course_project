@@ -9,19 +9,6 @@ namespace domain {
 
 ExpressCommuterRoute::ExpressCommuterRoute() : CommuterRoute(), surchargePercent(0.0) {}
 
-// [не используется] ExpressCommuterRoute::ExpressCommuterRoute(int id, const std::string& trainName, double speed,
-//                                            const std::vector<Station*>& stations,
-//                                            const std::string& departureDate, const std::string& departureTime,
-//                                            double ticketPrice, bool seatAccounting, int totalSeats,
-//                                            double flatFee, double surchargePercent)
-//     : CommuterRoute(id, trainName, speed, stations, departureDate, departureTime,
-//                    ticketPrice, seatAccounting, totalSeats, flatFee),
-//       surchargePercent(0.0) {
-//     setSurchargePercent(surchargePercent);
-// }
-
-// [не используется] double ExpressCommuterRoute::getSurchargePercent() const noexcept { return surchargePercent; }
-
 void ExpressCommuterRoute::setSurchargePercent(double surchargePercent) {
     if (surchargePercent < 0.0 || surchargePercent > 100.0) {
         throw core::ValidationException("Надбавка должна быть от 0 до 100 %",
@@ -32,15 +19,19 @@ void ExpressCommuterRoute::setSurchargePercent(double surchargePercent) {
 
 RouteKind ExpressCommuterRoute::kind() const noexcept { return RouteKind::ExpressCommuter; }
 
+double ExpressCommuterRoute::priceBetween(const std::string& from, const std::string& to) const {
+    return CommuterRoute::priceBetween(from, to) * (1.0 + surchargePercent / 100.0);
+}
+
 void ExpressCommuterRoute::printTableHeader(std::ostream& os) const {
     CommuterRoute::printTableHeader(os);
     core::io::printCell(os, "Надбавка", 9);
 }
 
-void ExpressCommuterRoute::edit(const StationFinder& findStation) {
+void ExpressCommuterRoute::edit() {
     std::cout << "Что изменить:\n1. Поля пригородного рейса\n2. Надбавка за экспресс, %\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "ExpressCommuterRoute::edit", 0, 2)) {
-        case 1: CommuterRoute::edit(findStation); break;
+        case 1: CommuterRoute::edit(); break;
         case 2: setSurchargePercent(core::io::inputDouble(std::cin, "Надбавка за экспресс, % (новое значение): ", "ExpressCommuterRoute::surchargePercent", 0.0)); break;
         default: break;
     }

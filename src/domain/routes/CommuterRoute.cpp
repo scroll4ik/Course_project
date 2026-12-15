@@ -9,19 +9,6 @@ namespace domain {
 
 CommuterRoute::CommuterRoute() : Route(), flatFee(0.0) {}
 
-// [не используется] CommuterRoute::CommuterRoute(int id, const std::string& trainName, double speed,
-//                              const std::vector<Station*>& stations,
-//                              const std::string& departureDate, const std::string& departureTime,
-//                              double ticketPrice, bool seatAccounting, int totalSeats,
-//                              double flatFee)
-//     : Route(id, trainName, speed, stations, departureDate, departureTime,
-//            ticketPrice, seatAccounting, totalSeats),
-//       flatFee(0.0) {
-//     setFlatFee(flatFee);
-// }
-
-// [не используется] double CommuterRoute::getFlatFee() const noexcept { return flatFee; }
-
 void CommuterRoute::setFlatFee(double flatFee) {
     if (flatFee < 0.0) {
         throw core::ValidationException("Сбор не может быть отрицательным",
@@ -32,15 +19,19 @@ void CommuterRoute::setFlatFee(double flatFee) {
 
 RouteKind CommuterRoute::kind() const noexcept { return RouteKind::Commuter; }
 
+double CommuterRoute::priceBetween(const std::string& from, const std::string& to) const {
+    return Route::priceBetween(from, to) + flatFee;
+}
+
 void CommuterRoute::printTableHeader(std::ostream& os) const {
     Route::printTableHeader(os);
     core::io::printCell(os, "Сбор", 8);
 }
 
-void CommuterRoute::edit(const StationFinder& findStation) {
+void CommuterRoute::edit() {
     std::cout << "Что изменить:\n1. Поля рейса\n2. Фиксированный сбор\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "CommuterRoute::edit", 0, 2)) {
-        case 1: Route::edit(findStation); break;
+        case 1: Route::edit(); break;
         case 2: setFlatFee(core::io::inputDouble(std::cin, "Фиксированный сбор (новое значение): ", "CommuterRoute::flatFee", 0.0)); break;
         default: break;
     }

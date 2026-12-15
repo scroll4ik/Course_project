@@ -9,18 +9,10 @@ namespace domain {
 class ZoneCommuterRoute : public CommuterRoute {
 public:
     ZoneCommuterRoute();
-    // [не используется] ZoneCommuterRoute(int id, const std::string& trainName, double speed,
-                      // const std::vector<Station*>& stations,
-                      // const std::string& departureDate, const std::string& departureTime,
-                      // double ticketPrice, bool seatAccounting, int totalSeats,
-                      // double flatFee, int zoneCount);
-
-    // [не используется] int getZoneCount() const noexcept;
-    void setZoneCount(int zoneCount);
 
     RouteKind kind() const noexcept override;
     void printTableHeader(std::ostream& os) const override;
-    void edit(const StationFinder& findStation) override;
+    void edit() override;
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
@@ -29,6 +21,8 @@ public:
     friend std::istream& operator>>(std::istream& is, ZoneCommuterRoute& r);
 
 private:
+    void setZoneCount(int zoneCount);
+
     int zoneCount;
 };
 

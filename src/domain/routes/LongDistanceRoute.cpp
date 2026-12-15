@@ -9,21 +9,6 @@ namespace domain {
 
 LongDistanceRoute::LongDistanceRoute() : Route(), comfortClass(ComfortClass::Placart), carriageCount(1) {}
 
-// [не используется] LongDistanceRoute::LongDistanceRoute(int id, const std::string& trainName, double speed,
-//                                      const std::vector<Station*>& stations,
-//                                      const std::string& departureDate, const std::string& departureTime,
-//                                      double ticketPrice, bool seatAccounting, int totalSeats,
-//                                      ComfortClass comfortClass, int carriageCount)
-//     : Route(id, trainName, speed, stations, departureDate, departureTime,
-//            ticketPrice, seatAccounting, totalSeats),
-//       comfortClass(ComfortClass::Placart), carriageCount(1) {
-//     setComfortClass(comfortClass);
-//     setCarriageCount(carriageCount);
-// }
-
-// [не используется] ComfortClass LongDistanceRoute::getComfortClass() const noexcept { return comfortClass; }
-// [не используется] int LongDistanceRoute::getCarriageCount() const noexcept { return carriageCount; }
-
 void LongDistanceRoute::setComfortClass(ComfortClass comfortClass) {
     this->comfortClass = comfortClass;
 }
@@ -38,16 +23,21 @@ void LongDistanceRoute::setCarriageCount(int carriageCount) {
 
 RouteKind LongDistanceRoute::kind() const noexcept { return RouteKind::LongDistance; }
 
+double LongDistanceRoute::priceBetween(const std::string& from, const std::string& to) const {
+    static const double comfortRate[] = {0.0, 1.0, 1.5, 2.5};  // индекс - ComfortClass: плацкарт, купе, люкс
+    return Route::priceBetween(from, to) * comfortRate[static_cast<int>(comfortClass)];
+}
+
 void LongDistanceRoute::printTableHeader(std::ostream& os) const {
     Route::printTableHeader(os);
     core::io::printCell(os, "Комфорт", 10);
     core::io::printCell(os, "Вагоны", 7);
 }
 
-void LongDistanceRoute::edit(const StationFinder& findStation) {
+void LongDistanceRoute::edit() {
     std::cout << "Что изменить:\n1. Поля рейса\n2. Класс комфорта\n3. Количество вагонов\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "LongDistanceRoute::edit", 0, 3)) {
-        case 1: Route::edit(findStation); break;
+        case 1: Route::edit(); break;
         case 2: setComfortClass(comfortClassFromInt(core::io::inputInt(std::cin, "Класс комфорта (1-Плацкарт, 2-Купе, 3-Люкс) (новое значение): ", "LongDistanceRoute::comfortClass", 1, 3))); break;
         case 3: setCarriageCount(core::io::inputInt(std::cin, "Количество вагонов (новое значение): ", "LongDistanceRoute::carriageCount", 1)); break;
         default: break;

@@ -10,26 +10,12 @@ namespace core {
 class CircularListAlgorithms {
 public:
     template <typename Iter, typename Predicate>
-    static Iter findIf(Iter first, Iter last, Predicate pred) {
-        for (; first != last; ++first) {
-            if (pred(*first)) return first;
-        }
-        return last;
-    }
-
-    template <typename Iter, typename Predicate>
     static std::size_t countIf(Iter first, Iter last, Predicate pred) {
         std::size_t result = 0;
         for (; first != last; ++first) {
             if (pred(*first)) ++result;
         }
         return result;
-    }
-
-    template <typename Iter, typename Func>
-    static Func forEach(Iter first, Iter last, Func func) {
-        for (; first != last; ++first) func(*first);
-        return func;
     }
 
     template <typename T, typename Predicate>
@@ -65,19 +51,9 @@ public:
 
     // Перегрузки под контейнер
     template <typename T, typename Predicate>
-    static auto findIf(CircularList<T>& list, Predicate pred) {
-        return findIf(list.begin(), list.end(), pred);
-    }
-
-    template <typename T, typename Predicate>
     static std::size_t countIf(const CircularList<T>& list, Predicate pred) {
         return countIf(list.cbegin(), list.cend(), pred);
     }
-
-    template <typename T, typename Func>
-    static void forEach(CircularList<T>& list, Func func) {
-        forEach(list.begin(), list.end(), func);
-    }
 };
 
-} // namespace core
+} // namespace core

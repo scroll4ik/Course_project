@@ -9,18 +9,11 @@ namespace domain {
 class CommuterRoute : public Route {
 public:
     CommuterRoute();
-    // [не используется] CommuterRoute(int id, const std::string& trainName, double speed,
-                  // const std::vector<Station*>& stations,
-                  // const std::string& departureDate, const std::string& departureTime,
-                  // double ticketPrice, bool seatAccounting, int totalSeats,
-                  // double flatFee);
-
-    // [не используется] double getFlatFee() const noexcept;
-    void setFlatFee(double flatFee);
 
     RouteKind kind() const noexcept override;
+    double priceBetween(const std::string& from, const std::string& to) const override;  // + фиксированный сбор
     void printTableHeader(std::ostream& os) const override;
-    void edit(const StationFinder& findStation) override;
+    void edit() override;
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
@@ -29,6 +22,8 @@ public:
     friend std::istream& operator>>(std::istream& is, CommuterRoute& r);
 
 private:
+    void setFlatFee(double flatFee);
+
     double flatFee;
 };
 

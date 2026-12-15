@@ -9,18 +9,11 @@ namespace domain {
 class HighSpeedRoute : public LongDistanceRoute {
 public:
     HighSpeedRoute();
-    // [не используется] HighSpeedRoute(int id, const std::string& trainName, double speed,
-                   // const std::vector<Station*>& stations,
-                   // const std::string& departureDate, const std::string& departureTime,
-                   // double ticketPrice, bool seatAccounting, int totalSeats,
-                   // ComfortClass comfortClass, int carriageCount, double speedMultiplier);
-
-    // [не используется] double getSpeedMultiplier() const noexcept;
-    void setSpeedMultiplier(double speedMultiplier);
 
     RouteKind kind() const noexcept override;
+    double priceBetween(const std::string& from, const std::string& to) const override;  // × коэффициент скорости
     void printTableHeader(std::ostream& os) const override;
-    void edit(const StationFinder& findStation) override;
+    void edit() override;
 
     void writeText(std::ostream& os) const override;
     void readText(std::istream& is) override;
@@ -29,6 +22,8 @@ public:
     friend std::istream& operator>>(std::istream& is, HighSpeedRoute& r);
 
 private:
+    void setSpeedMultiplier(double speedMultiplier);
+
     double speedMultiplier;
 };
 

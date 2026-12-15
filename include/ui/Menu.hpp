@@ -3,44 +3,63 @@
 
 #include <iostream>
 #include <string>
+#include <type_traits>
 
-#include "app/Data.hpp"
+#include "app/ScheduleManager.hpp"
 #include "core/io/SafeInput.hpp"
-#include "storage/ScheduleStorage.hpp"
-#include "ui/MenuItem.hpp"
-#include "ui/RoleActions.hpp"
+#include "domain/users/Admin.hpp"
+#include "domain/users/Client.hpp"
 
 namespace ui {
 
-// Меню роли: вход по логину и паролю, затем пункты, которые даёт RoleActions<Role>
+// Шаблонное меню режима работы: Menu<Admin> или Menu<Client>.
+// Вход общий, а набор пунктов выбирается по типу роли.
 template <typename Role>
 class Menu {
 public:
-    Menu(app::Data& data, const storage::ScheduleStorage& store) : data(data), store(store) {}
+    explicit Menu(app::ScheduleManager& manager) : manager(manager) {}
 
     void run() {
-        Role* user = login();
-        if (!user) return;
-        runMenu(std::string(RoleActions<Role>::title()) + ": " + user->getName(),
-                RoleActions<Role>::items(data, *user, store), "Выйти из аккаунта");
+        const std::string login = core::io::inputLine(std::cin, "Логин: ", "Login::login");
+        const std::string password = core::io::inputLine(std::cin, "Пароль: ", "Login::password");
+        Role* user = manager.template authenticate<Role>(login, password);
+        if (!user) {
+            std::cout << "Неверный логин, пароль или роль.\n";
+            return;
+        }
+        if constexpr (std::is_same_v<Role, domain::Admin>) {
+            runAdmin(*user);
+        } else {
+            runClient(*user);
+        }
     }
 
 private:
-    Role* login() {
-        const std::string name = core::io::inputLine(std::cin, "Логин: ", "Login::login");
-        const std::string password = core::io::inputLine(std::cin, "Пароль: ", "Login::password");
-        for (const auto& person : data.users) {
-            if (person->getLogin() != name || !person->checkPassword(password)) continue;
-            if (auto* role = dynamic_cast<Role*>(person.get())) return role;
-            std::cout << "У этого аккаунта другая роль.\n";
-            return nullptr;
-        }
-        std::cout << "Неверный логин или пароль.\n";
-        return nullptr;
-    }
+    // Пункты администратора
+    void runAdmin(domain::Admin& admin);
+    void routesMenu();
+    void usersMenu(const domain::Admin& admin);
+    void addRoute();
+    void editRoute();
+    void editUser();
+    void topUpClient();
 
-    app::Data& data;
-    const storage::ScheduleStorage& store;
+    // Пункты клиента
+    void runClient(domain::Client& client);
+    void buyTicket(domain::Client& client);
+    void showBalance(domain::Client& client);
+
+    // Общие пункты
+    void browseMenu();
+    void searchRoutes();
+    void showUpcoming();
+    void showRouteDetails();
+
+    app::ScheduleManager& manager;
 };
+
+// Тела методов в Menu.cpp, там же явная инстанциация для двух ролей
+extern template class Menu<domain::Admin>;
+extern template class Menu<domain::Client>;
 
 } // namespace ui

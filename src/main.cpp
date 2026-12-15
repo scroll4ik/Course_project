@@ -2,13 +2,10 @@
 #include <exception>
 #include <iostream>
 
-#include "app/Data.hpp"
+#include "app/ScheduleManager.hpp"
 #include "core/io/ConsoleEncoding.hpp"
 #include "core/io/SafeInput.hpp"
-#include "domain/users/Admin.hpp"
-#include "domain/users/Client.hpp"
-#include "storage/ScheduleStorage.hpp"
-#include "ui/Helpers.hpp"
+#include "ui/Console.hpp"
 #include "ui/Menu.hpp"
 
 int main() {
@@ -16,23 +13,20 @@ int main() {
     std::cout << std::unitbuf;
     std::cin.tie(&std::cout);
 
-    app::Data data;
-    const storage::ScheduleStorage store("data");
+    app::ScheduleManager manager("data");
 
-    // Загрузка: пользователи, станции, затем рейсы каждого вида из своего файла
+    // Загрузка: пользователи, затем рейсы каждого вида из своего файла
     try {
-        data.users = store.loadPersonsText();
-        data.stations = store.loadStationsText();
-        for (const domain::RouteKind kind : domain::kAllRouteKinds) {
-            store.loadRoutesText(kind, data.stations, data.routes);
-        }
-        std::cout << "Загружено: станций " << data.stations.size() << ", рейсов " << data.routes.size()
-                  << ", пользователей " << data.users.size() << ".\n";
+        manager.loadPersons();
+        for (const domain::RouteKind kind : domain::kAllRouteKinds) manager.loadRoutes(kind);
+        std::cout << "Загружено: рейсов " << manager.getRoutes().size()
+                  << ", пользователей " << manager.getPeople().size() << ".\n";
     } catch (const std::exception& ex) {
-        std::cout << "Данные не загружены: " << ex.what() << "\nЗапуск с пустой базой.\n";
-        data = app::Data();
+        std::cout << "Данные не загружены: " << ex.what() << '\n';
     }
-    app::ensureDefaultAdmin(data);
+    if (manager.ensureDefaultAdmin()) {
+        std::cout << "Создан администратор по умолчанию: логин admin, пароль admin.\n";
+    }
 
     while (true) {
         std::cout << "\n=== Расписание поездов ===\n"
@@ -40,17 +34,16 @@ int main() {
                      "3. Регистрация клиента\n0. Выход\n";
         try {
             switch (core::io::inputInt(std::cin, "Выбор: ", "menu::main", 0, 3)) {
-                case 1: ui::Menu<domain::Client>(data, store).run(); break;
-                case 2: ui::Menu<domain::Admin>(data, store).run(); break;
-                case 3: ui::registerClient(data); break;
+                case 1: ui::Menu<domain::Client>(manager).run(); break;
+                case 2: ui::Menu<domain::Admin>(manager).run(); break;
+                case 3:
+                    manager.addPerson(ui::readPerson(manager, domain::PersonRole::Client));
+                    std::cout << "Регистрация завершена, войдите как клиент.\n";
+                    break;
                 case 0:
                     if (core::io::inputBool(std::cin, "Сохранить данные перед выходом (1 - да, 0 - нет): ",
                                             "menu::saveOnExit")) {
-                        store.savePersonsText(data.users);
-                        store.saveStationsText(data.stations);
-                        for (const domain::RouteKind kind : domain::kAllRouteKinds) {
-                            store.saveRoutesText(kind, data.routes);
-                        }
+                        manager.saveAll();
                         std::cout << "Данные сохранены в папку data/.\n";
                     }
                     return 0;

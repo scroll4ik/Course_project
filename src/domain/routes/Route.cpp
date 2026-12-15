@@ -8,7 +8,6 @@
 #include "core/exceptions/Exceptions.hpp"
 #include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
-#include "domain/stations/Station.hpp"
 
 namespace domain {
 
@@ -46,49 +45,16 @@ bool isValidTime(const std::string& text) {
 } // namespace
 
 Route::Route()
-    : id(0), trainName("Поезд"), speed(1.0), stations(), pendingStationIds(),
+    : id(0), trainName("Поезд"), speed(1.0), stationNames(),
       departureDate("2000-01-01"), departureTime("00:00"),
       ticketPrice(0.0), seatAccounting(true), totalSeats(0), freeSeats(0) {}
 
-// [не используется] Route::Route(int id, const std::string& trainName, double speed,
-//              const std::vector<Station*>& stations,
-//              const std::string& departureDate, const std::string& departureTime,
-//              double ticketPrice, bool seatAccounting, int totalSeats)
-//     : Route() {
-//     setId(id);
-//     setTrainName(trainName);
-//     setSpeed(speed);
-//     setStations(stations);
-//     setDepartureDate(departureDate);
-//     setDepartureTime(departureTime);
-//     setTicketPrice(ticketPrice);
-//     setSeatAccounting(seatAccounting);
-//     setTotalSeats(totalSeats);
-//     setFreeSeats(totalSeats);
-//     validateConsistency();
-// }
-
 int Route::getId() const noexcept { return id; }
 const std::string& Route::getTrainName() const noexcept { return trainName; }
-// [не используется] double Route::getSpeed() const noexcept { return speed; }
-const std::vector<Station*>& Route::getStations() const noexcept { return stations; }
-const std::vector<int>& Route::getPendingStationIds() const noexcept { return pendingStationIds; }
-
-const std::string& Route::getOrigin() const {
-    if (stations.empty()) {
-        throw core::StorageException("Станции маршрута не привязаны",
-                                     core::ErrorCode::NotFound, "Route::getOrigin");
-    }
-    return stations.front()->getName();
-}
-
-const std::string& Route::getDestination() const {
-    if (stations.empty()) {
-        throw core::StorageException("Станции маршрута не привязаны",
-                                     core::ErrorCode::NotFound, "Route::getDestination");
-    }
-    return stations.back()->getName();
-}
+const std::vector<std::string>& Route::getStationNames() const noexcept { return stationNames; }
+// Цепочка всегда не короче двух станций (проверка при вводе и чтении)
+const std::string& Route::getOrigin() const noexcept { return stationNames.front(); }
+const std::string& Route::getDestination() const noexcept { return stationNames.back(); }
 
 const std::string& Route::getDepartureDate() const noexcept { return departureDate; }
 const std::string& Route::getDepartureTime() const noexcept { return departureTime; }
@@ -121,63 +87,34 @@ void Route::setSpeed(double speed) {
     this->speed = speed;
 }
 
-// Проверка списка ID: минимум две станции, ID положительные и не повторяются
-void Route::checkStationIds(const std::vector<int>& ids) {
-    if (ids.size() < 2) {
+// Проверка цепочки: минимум две станции, названия не пустые и не повторяются
+void Route::checkStationNames(const std::vector<std::string>& names) {
+    if (names.size() < 2) {
         throw core::ValidationException("В маршруте должно быть не меньше двух станций",
                                         core::ErrorCode::ValueOutOfRange, "Route::stations");
     }
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        if (ids[i] <= 0) {
-            throw core::ValidationException("ID станции должен быть положительным",
-                                            core::ErrorCode::NonPositiveValue, "Route::stations");
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (names[i].empty()) {
+            throw core::ValidationException("Пустое название станции",
+                                            core::ErrorCode::EmptyValue, "Route::stations");
         }
-        if (std::find(ids.begin() + static_cast<std::ptrdiff_t>(i) + 1, ids.end(), ids[i]) != ids.end()) {
-            throw core::ValidationException("Станция повторяется в маршруте",
+        if (std::find(names.begin() + static_cast<std::ptrdiff_t>(i) + 1, names.end(), names[i]) != names.end()) {
+            throw core::ValidationException("Станция «" + names[i] + "» повторяется в маршруте",
                                             core::ErrorCode::ValueOutOfRange, "Route::stations");
         }
     }
 }
 
-void Route::setStations(const std::vector<Station*>& list) {
-    std::vector<int> ids;
-    for (const Station* s : list) {
-        if (!s) {
-            throw core::ValidationException("Пустая станция в маршруте",
-                                            core::ErrorCode::EmptyValue, "Route::stations");
-        }
-        ids.push_back(s->getId());
+// Число станций, затем по одному названию на строку; interactive - с подсказкой для каждой
+std::vector<std::string> Route::readStationNames(std::istream& is, const char* countPrompt, bool interactive) {
+    const int count = core::io::inputInt(is, countPrompt, "Route::stations", 2);
+    std::vector<std::string> names;
+    for (int i = 0; i < count; ++i) {
+        const std::string prompt = interactive ? "Станция №" + std::to_string(i + 1) + ": " : "";
+        names.push_back(core::io::inputLine(is, prompt.c_str(), "Route::stationName"));
     }
-    checkStationIds(ids);
-    stations = list;
-    pendingStationIds = std::move(ids);
-}
-
-void Route::bindStations(const std::vector<Station*>& list) {
-    if (list.size() != pendingStationIds.size()) {
-        throw core::StorageException("Число станций не совпадает с прочитанным маршрутом",
-                                     core::ErrorCode::NotFound, "Route::bindStations");
-    }
-    for (std::size_t i = 0; i < list.size(); ++i) {
-        if (!list[i] || list[i]->getId() != pendingStationIds[i]) {
-            throw core::StorageException("Не найдена станция для восстановления ссылки маршрута",
-                                         core::ErrorCode::NotFound, "Route::bindStations");
-        }
-    }
-    checkEndpoints(list);
-    stations = list;
-}
-
-// Рейс должен останавливаться на первой и последней станции
-void Route::checkEndpoints(const std::vector<Station*>& list) const {
-    for (const Station* s : {list.front(), list.back()}) {
-        if (!s->servesAllRoutes() && kind() != RouteKind::ZoneCommuter) {
-            throw core::ValidationException(
-                "Рейс этого типа не останавливается на станции «" + s->getName() +
-                "»: начинаться и заканчиваться он должен на вокзале",
-                core::ErrorCode::ValueOutOfRange, "Route::stations");
-        }
-    }
+    checkStationNames(names);
+    return names;
 }
 
 void Route::setDepartureDate(const std::string& departureDate) {
@@ -231,28 +168,28 @@ void Route::setFreeSeats(int freeSeats) {
     this->freeSeats = freeSeats;
 }
 
-bool Route::visits(const Station* station) const noexcept {
-    return std::find(stations.begin(), stations.end(), station) != stations.end();
-}
-
-std::size_t Route::indexOf(int stationId) const noexcept {
-    for (std::size_t i = 0; i < stations.size(); ++i) {
-        if (stations[i]->getId() == stationId) return i;
+std::size_t Route::indexOf(const std::string& name) const noexcept {
+    for (std::size_t i = 0; i < stationNames.size(); ++i) {
+        if (stationNames[i] == name) return i;
     }
-    return npos;
+    return stationNames.size();
 }
 
-double Route::priceBetween(std::size_t from, std::size_t to) const {
-    if (from >= to || to >= stations.size()) {
+// Обе станции есть в цепочке, и отправление стоит раньше прибытия
+bool Route::connects(const std::string& from, const std::string& to) const noexcept {
+    const std::size_t a = indexOf(from);
+    const std::size_t b = indexOf(to);
+    return a < b && b < stationNames.size();
+}
+
+// Названия ищутся по строке, а цена считается по индексам: доля по числу перегонов
+double Route::priceBetween(const std::string& from, const std::string& to) const {
+    if (!connects(from, to)) {
         throw core::ValidationException("Неверный участок маршрута",
                                         core::ErrorCode::ValueOutOfRange, "Route::priceBetween");
     }
-    return ticketPrice * static_cast<double>(to - from) / static_cast<double>(stations.size() - 1);
-}
-
-bool Route::stopsAt(std::size_t index) const noexcept {
-    if (index >= stations.size()) return false;
-    return stations[index]->servesAllRoutes() || kind() == RouteKind::ZoneCommuter;
+    const std::size_t hops = indexOf(to) - indexOf(from);
+    return ticketPrice * static_cast<double>(hops) / static_cast<double>(stationNames.size() - 1);
 }
 
 bool Route::hasFreeSeats(int count) const noexcept {
@@ -272,25 +209,12 @@ void Route::bookSeats(int count) {
     freeSeats -= count;
 }
 
-void Route::releaseSeats(int count) {
-    if (count <= 0) {
-        throw core::ValidationException("Число освобождаемых мест должно быть больше нуля",
-                                        core::ErrorCode::NonPositiveValue, "Route::releaseSeats");
-    }
-    if (!seatAccounting) return;
-    if (freeSeats + count > totalSeats) {
-        throw core::ValidationException("Нельзя освободить больше мест, чем было занято",
-                                        core::ErrorCode::ValueOutOfRange, "Route::releaseSeats");
-    }
-    freeSeats += count;
-}
-
 void Route::validateConsistency() const {
     if (seatAccounting && totalSeats == 0) {
         throw core::ValidationException("При включённом учёте мест их число должно быть больше нуля",
                                         core::ErrorCode::NonPositiveValue, "Route::totalSeats");
     }
-    checkStationIds(pendingStationIds);
+    checkStationNames(stationNames);
 }
 
 void Route::printTableHeader(std::ostream& os) const {
@@ -312,16 +236,7 @@ std::istream& operator>>(std::istream& is, Route& r) {
     r.setTrainName(core::io::inputLine(is, "Название поезда: ", "Route::trainName"));
     r.setSpeed(core::io::inputDouble(is, "Скорость поезда (км/ч): ", "Route::speed", 1.0));
 
-    const int count = core::io::inputInt(is, "Сколько станций в маршруте (минимум 2): ",
-                                         "Route::stations", 2);
-    std::vector<int> ids;
-    for (int i = 0; i < count; ++i) {
-        const std::string prompt = "ID станции №" + std::to_string(i + 1) + ": ";
-        ids.push_back(core::io::inputInt(is, prompt.c_str(), "Route::stationId", 1));
-    }
-    Route::checkStationIds(ids);
-    r.pendingStationIds = std::move(ids);
-    r.stations.clear();
+    r.stationNames = Route::readStationNames(is, "Сколько станций в маршруте (минимум 2): ", true);
 
     r.setDepartureDate(core::io::inputLine(is, "Дата отправления (ГГГГ-ММ-ДД): ",
                                            "Route::departureDate"));
@@ -346,9 +261,9 @@ std::ostream& operator<<(std::ostream& os, const Route& r) {
     core::io::printCell(os, std::to_string(r.id), 5);
     core::io::printCell(os, r.trainName, 18);
     core::io::printCell(os, core::io::formatDouble(r.speed, 0), 6);
-    core::io::printCell(os, r.stations.empty() ? std::string("-") : r.getOrigin(), 16);
-    core::io::printCell(os, r.stations.empty() ? std::string("-") : r.getDestination(), 16);
-    core::io::printCell(os, std::to_string(r.pendingStationIds.size()), 8);
+    core::io::printCell(os, r.getOrigin(), 16);
+    core::io::printCell(os, r.getDestination(), 16);
+    core::io::printCell(os, std::to_string(r.stationNames.size()), 8);
     core::io::printCell(os, r.departureDate, 11);
     core::io::printCell(os, r.departureTime, 6);
     core::io::printCell(os, core::io::formatDouble(r.ticketPrice, 2), 9);
@@ -363,15 +278,18 @@ std::ostream& operator<<(std::ostream& os, const Route& r) {
 // название поезда
 // дата
 // время
-// n id1 id2 ... idn
+// n
+// название станции 1
+// ...
+// название станции n
 void Route::writeText(std::ostream& os) const {
     os << id << ' ' << speed << ' ' << (seatAccounting ? 1 : 0) << ' '
        << totalSeats << ' ' << freeSeats << ' ' << ticketPrice << '\n'
        << trainName << '\n'
        << departureDate << '\n'
        << departureTime << '\n'
-       << pendingStationIds.size();
-    for (int stationId : pendingStationIds) os << ' ' << stationId;
+       << stationNames.size();
+    for (const std::string& name : stationNames) os << '\n' << name;
 }
 
 void Route::readText(std::istream& is) {
@@ -391,58 +309,13 @@ void Route::readText(std::istream& is) {
     setDepartureDate(core::io::inputLine(is, "", "Route::departureDate"));
     setDepartureTime(core::io::inputLine(is, "", "Route::departureTime"));
 
-    const int count = core::io::inputInt(is, "", "Route::stations", 2);
-    std::vector<int> ids;
-    for (int i = 0; i < count; ++i) {
-        ids.push_back(core::io::inputInt(is, "", "Route::stationId", 1));
-    }
-    pendingStationIds = std::move(ids);
-    stations.clear();
+    stationNames = readStationNames(is, "", false);
     validateConsistency();
-}
-
-double Route::calculatePriceAdvanced(std::size_t from, std::size_t to,
-                                     double seasonalMultiplier, bool isDiscountEligible) const {
-    if (from >= to || to >= stations.size()) {
-        throw core::ValidationException("Неверный участок маршрута",
-                                        core::ErrorCode::ValueOutOfRange,
-                                        "Route::calculatePriceAdvanced");
-    }
-    if (!stopsAt(from) || !stopsAt(to)) {
-        throw core::ValidationException("Рейс не останавливается на выбранной станции",
-                                        core::ErrorCode::ValueOutOfRange,
-                                        "Route::calculatePriceAdvanced");
-    }
-
-    // Сумма цен перегонов по цепочке станций
-    double baseCost = 0.0;
-    for (std::size_t i = from; i < to; ++i) {
-        baseCost += priceBetween(i, i + 1);
-    }
-
-    switch (kind()) {
-        case RouteKind::Commuter:
-        case RouteKind::ZoneCommuter:    baseCost *= 0.8; break;
-        case RouteKind::ExpressCommuter: baseCost *= 0.9; break;
-        case RouteKind::LongDistance:
-        case RouteKind::Night:           baseCost *= 1.2; break;
-        case RouteKind::HighSpeed:       baseCost *= 1.5; break;
-    }
-
-    double adjustedCost = baseCost * (seasonalMultiplier > 0.0 ? seasonalMultiplier : 1.0);
-
-    if (isDiscountEligible) {
-        adjustedCost *= 0.8;    // скидка 20 %
-    } else {
-        adjustedCost += 150.0;  // сервисный сбор
-    }
-
-    return (adjustedCost < 50.0) ? 50.0 : adjustedCost;
 }
 
 // ---------------------------------------------------------------- edit
 
-void Route::edit(const StationFinder& findStation) {
+void Route::edit() {
     std::cout << "Что изменить:\n1. Дату\n2. Время\n3. Цену\n4. Количество мест\n"
                  "5. Название поезда\n6. Скорость\n7. Цепочку станций\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "Route::edit", 0, 7)) {
@@ -476,21 +349,9 @@ void Route::edit(const StationFinder& findStation) {
         case 6:
             setSpeed(core::io::inputDouble(std::cin, "Новая скорость (км/ч): ", "Route::speed", 1.0));
             break;
-        case 7: {
-            const int count = core::io::inputInt(std::cin, "Сколько станций (минимум 2): ", "Route::stations", 2);
-            std::vector<Station*> list;
-            for (int i = 0; i < count; ++i) {
-                const std::string prompt = "ID станции №" + std::to_string(i + 1) + ": ";
-                Station* s = findStation(core::io::inputInt(std::cin, prompt.c_str(), "Route::stationId", 1));
-                if (!s) {
-                    throw core::StorageException("Станция не найдена", core::ErrorCode::NotFound, "Route::stations");
-                }
-                list.push_back(s);
-            }
-            checkEndpoints(list);
-            setStations(list);
+        case 7:
+            stationNames = readStationNames(std::cin, "Сколько станций (минимум 2): ", true);
             break;
-        }
         default: break;
     }
 }

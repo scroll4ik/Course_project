@@ -1,8 +1,8 @@
 // src/storage/ScheduleStorage.cpp
 #include "storage/ScheduleStorage.hpp"
 
-#include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "core/exceptions/Exceptions.hpp"
 #include "domain/Factories.hpp"
@@ -13,7 +13,6 @@ namespace storage {
 ScheduleStorage::ScheduleStorage(std::string dir) : dataDir(std::move(dir)) {}
 
 std::string ScheduleStorage::personsPath() const { return dataDir + "/users.txt"; }
-std::string ScheduleStorage::stationsPath() const { return dataDir + "/stations.txt"; }
 
 std::string ScheduleStorage::routesPath(domain::RouteKind kind) const {
     static const char* names[] = {"commuter", "long_distance", "express_commuter",
@@ -21,33 +20,20 @@ std::string ScheduleStorage::routesPath(domain::RouteKind kind) const {
     return dataDir + "/routes_" + names[static_cast<int>(kind) - 1] + ".txt";
 }
 
-void ScheduleStorage::savePersonsText(const PersonList& persons) const {
+void ScheduleStorage::savePersons(const domain::PersonRing& persons) const {
     File file(personsPath());
     file.openWrite();
-    file.writeAll<domain::Person>(persons.begin(), persons.end());
+    file.writeAll<domain::Person>(persons.cbegin(), persons.cend());
 }
 
-ScheduleStorage::PersonList ScheduleStorage::loadPersonsText() const {
-    if (!File::exists(personsPath())) return {};
+void ScheduleStorage::loadPersons(domain::PersonRing& persons) const {
+    if (!File::exists(personsPath())) return;
     File file(personsPath());
     file.openRead();
-    return file.readAll<domain::Person>(domain::makePerson);
+    for (auto& person : file.readAll<domain::Person>(domain::makePerson)) persons.insert(std::move(person));
 }
 
-void ScheduleStorage::saveStationsText(const StationList& stations) const {
-    File file(stationsPath());
-    file.openWrite();
-    file.writeAll<domain::Station>(stations.begin(), stations.end());
-}
-
-ScheduleStorage::StationList ScheduleStorage::loadStationsText() const {
-    if (!File::exists(stationsPath())) return {};
-    File file(stationsPath());
-    file.openRead();
-    return file.readAll<domain::Station>(domain::makeStation);
-}
-
-void ScheduleStorage::saveRoutesText(domain::RouteKind kind, const RouteList& routes) const {
+void ScheduleStorage::saveRoutes(domain::RouteKind kind, const domain::RouteRing& routes) const {
     std::vector<const domain::Route*> ofKind;
     for (const auto& route : routes) {
         if (route->kind() == kind) ofKind.push_back(route.get());
@@ -57,29 +43,16 @@ void ScheduleStorage::saveRoutesText(domain::RouteKind kind, const RouteList& ro
     file.writeAll<domain::Route>(ofKind.begin(), ofKind.end());
 }
 
-void ScheduleStorage::loadRoutesText(domain::RouteKind kind, const StationList& stations,
-                                     RouteList& routes) const {
+void ScheduleStorage::loadRoutes(domain::RouteKind kind, domain::RouteRing& routes) const {
     if (!File::exists(routesPath(kind))) return;
     File file(routesPath(kind));
     file.openRead();
     for (auto& route : file.readAll<domain::Route>(domain::makeRoute)) {
         if (route->kind() != kind) {
             throw core::StorageException("В файле " + routesPath(kind) + " рейс другого вида",
-                                         core::ErrorCode::FileCorrupted, "ScheduleStorage::loadRoutesText");
+                                         core::ErrorCode::FileCorrupted, "ScheduleStorage::loadRoutes");
         }
-        std::vector<domain::Station*> list;
-        for (int stationId : route->getPendingStationIds()) {
-            auto st = std::find_if(stations.begin(), stations.end(),
-                                   [stationId](const auto& s) { return s->getId() == stationId; });
-            if (st == stations.end()) {
-                throw core::StorageException(
-                    "Рейс ссылается на несуществующую станцию ID " + std::to_string(stationId),
-                    core::ErrorCode::NotFound, "ScheduleStorage::loadRoutesText");
-            }
-            list.push_back(st->get());
-        }
-        route->bindStations(list);
-        routes.push_back(std::move(route));
+        routes.insert(std::move(route));
     }
 }
 
