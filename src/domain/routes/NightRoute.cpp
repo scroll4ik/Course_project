@@ -39,16 +39,8 @@ void NightRoute::edit() {
     }
 }
 
-std::ostream& operator<<(std::ostream& os, const NightRoute& r) {
-    r.printTableRow(os);
-    return os;
-}
+Money NightRoute::fixedSurcharge() const noexcept { return bedLinenFee; }
 
-std::istream& operator>>(std::istream& is, NightRoute& r) {
-    is >> static_cast<LongDistanceRoute&>(r);
-    r.setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "Плата за бельё, BYN: ", "NightRoute::bedLinenFee", 0.0)));
-    return is;
-}
 void NightRoute::writeExtra(std::ostream& os) const {
     LongDistanceRoute::writeExtra(os);
     os << core::io::kColumnSep << core::io::formatMoney(bedLinenFee);
@@ -59,5 +51,15 @@ void NightRoute::readExtra(core::io::RowReader& row) {
     setBedLinenFee(core::io::toMoney(row.nextDouble("NightRoute::bedLinenFee")));
 }
 
+std::ostream& operator<<(std::ostream& os, const NightRoute& r) {
+    r.printTableRow(os);
+    return os;
+}
+
+std::istream& operator>>(std::istream& is, NightRoute& r) {
+    is >> static_cast<LongDistanceRoute&>(r);
+    r.setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "Плата за бельё, BYN: ", "NightRoute::bedLinenFee", 0.0)));
+    return is;
+}
 
 } // namespace domain

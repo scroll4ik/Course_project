@@ -22,10 +22,10 @@ class SimulationClock {
 public:
     SimulationClock();  // старт от текущего времени компьютера (минуты без секунд)
 
-    std::time_t now() const noexcept { return current; }
-    void set(std::time_t moment) noexcept { current = moment; }
-    void advance(int minutes, int days) { current = addCalendar(current, minutes, days); }
-    std::string toString() const { return formatDate(current) + ' ' + formatTime(current); }
+    std::time_t now() const noexcept;
+    void set(std::time_t moment) noexcept;
+    void advance(int minutes, int days);
+    std::string toString() const;
 
 private:
     std::time_t current;

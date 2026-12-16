@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "core/io/Table.hpp"   // добавить к #include
 #include "core/io/Format.hpp"
+#include "core/io/Table.hpp"
 
 namespace domain {
 
@@ -76,12 +76,14 @@ public:
     friend std::istream& operator>>(std::istream& is, Route& r);
 
 protected:
+    // Дополнительные столбцы строки рейса (по одному набору на уровень наследования)
+    virtual void writeExtra(std::ostream& os) const;
+    virtual void readExtra(core::io::RowReader& row);
+
     // Части тарифа, которые меняют подклассы; неприменимое значение - 1 или 0
-    virtual double kindFactor() const noexcept { return 1.0; }
-    virtual double comfortFactor() const noexcept { return 1.0; }
-    virtual Money fixedSurcharge() const noexcept { return 0; }
-    virtual void writeExtra(std::ostream&) const {}
-    virtual void readExtra(core::io::RowReader&) {}
+    virtual double kindFactor() const noexcept;
+    virtual double comfortFactor() const noexcept;
+    virtual Money fixedSurcharge() const noexcept;
 
 private:
     // Поля базового рейса. Ввод, чтение и правка собирают новое значение во временной копии,

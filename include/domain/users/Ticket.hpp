@@ -6,7 +6,7 @@
 #include <string>
 
 #include "core/io/Format.hpp"
-#include "core/io/Table.hpp" 
+#include "core/io/Table.hpp"
 
 namespace domain {
 
@@ -23,11 +23,11 @@ struct Ticket {
     core::io::Money paid = 0;  // копейки
 
     // То же правило, что у рейса: билет активен, пока now <= отправления
-    bool isActive(std::time_t now) const noexcept { return now <= validUntil; }
+    bool isActive(std::time_t now) const noexcept;
 
+    // Столбцы строки таблицы (без перевода строки)
     void writeText(std::ostream& os) const;
     void readRow(core::io::RowReader& row);
-
 };
 
 } // namespace domain

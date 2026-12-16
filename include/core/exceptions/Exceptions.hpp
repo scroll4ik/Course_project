@@ -1,3 +1,4 @@
+// include/core/exceptions/Exceptions.hpp
 #pragma once
 
 #include <ostream>
@@ -12,13 +13,12 @@ class AppException : public std::runtime_error {
 public:
     explicit AppException(const std::string& message,
                           ErrorCode code = ErrorCode::UnknownError,
-                          const std::string& context = "")
-        : std::runtime_error(message), code(code), context(context) {}
+                          const std::string& context = "");
 
-    ErrorCode getCode() const noexcept { return code; }
-    int getNumericCode() const noexcept { return static_cast<int>(code); }
-    ErrorCategory getCategory() const noexcept { return categoryOf(code); }
-    const std::string& getContext() const noexcept { return context; }
+    ErrorCode getCode() const noexcept;
+    int getNumericCode() const noexcept;
+    ErrorCategory getCategory() const noexcept;
+    const std::string& getContext() const noexcept;
 
 private:
     ErrorCode code;
@@ -30,8 +30,7 @@ class ValidationException : public AppException {
 public:
     explicit ValidationException(const std::string& message,
                                  ErrorCode code = ErrorCode::ValidationError,
-                                 const std::string& context = "")
-        : AppException(message, code, context) {}
+                                 const std::string& context = "");
 };
 
 // Ошибки файлов: открытие, чтение, запись, повреждённый формат
@@ -39,8 +38,7 @@ class FileException : public AppException {
 public:
     explicit FileException(const std::string& message,
                            ErrorCode code = ErrorCode::FileError,
-                           const std::string& context = "")
-        : AppException(message, code, context) {}
+                           const std::string& context = "");
 };
 
 // Ошибки хранилища: пустой контейнер, сущность не найдена, дубликат
@@ -48,14 +46,9 @@ class StorageException : public AppException {
 public:
     explicit StorageException(const std::string& message,
                               ErrorCode code = ErrorCode::StorageError,
-                              const std::string& context = "")
-        : AppException(message, code, context) {}
+                              const std::string& context = "");
 };
 
-inline std::ostream& operator<<(std::ostream& os, const AppException& ex) {
-    os << '[' << ex.getNumericCode() << "] " << ex.what();
-    if (!ex.getContext().empty()) os << " (" << ex.getContext() << ')';
-    return os;
-}
+std::ostream& operator<<(std::ostream& os, const AppException& ex);
 
 } // namespace core

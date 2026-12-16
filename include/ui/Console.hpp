@@ -13,28 +13,13 @@
 namespace ui {
 
 // ---------- Единые подписи ----------
-inline void printError(const std::string& text) {
-    std::cout << core::io::paint("Ошибка:", core::io::Style::Error) << ' ' << text << '\n';
-}
-inline void printWarning(const std::string& text) {
-    std::cout << core::io::paint("Предупреждение:", core::io::Style::Warning) << ' ' << text << '\n';
-}
-inline void printDone(const std::string& text) {
-    std::cout << core::io::paint("Готово:", core::io::Style::Success) << ' ' << text << '\n';
-}
-inline void printEmpty(const std::string& text) {
-    std::cout << core::io::paint(text, core::io::Style::Muted) << '\n';
-}
+void printError(const std::string& text);
+void printWarning(const std::string& text);
+void printDone(const std::string& text);
+void printEmpty(const std::string& text);
+void printHeading(const std::string& text);
 // Пауза перед очисткой экрана, чтобы пользователь успел прочитать вывод (только в терминале)
-inline void waitEnter() {
-    if (!core::io::clearEnabled()) return;
-    std::cout << core::io::paint("Нажмите Enter, чтобы продолжить...", core::io::Style::Muted);
-    std::string line;
-    std::getline(std::cin, line);
-}
-inline void printHeading(const std::string& text) {
-    std::cout << '\n' << core::io::paint("--- " + text + " ---", core::io::Style::Heading) << '\n';
-}
+void waitEnter();
 
 // ---------- Ввод ----------
 int askId(const char* prompt, const char* context);

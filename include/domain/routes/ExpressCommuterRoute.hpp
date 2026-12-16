@@ -19,9 +19,9 @@ public:
     friend std::istream& operator>>(std::istream& is, ExpressCommuterRoute& r);
 
 protected:
-    double kindFactor() const noexcept override { return 1.0 + surchargePercent / 100.0; }
     void writeExtra(std::ostream& os) const override;
     void readExtra(core::io::RowReader& row) override;
+    double kindFactor() const noexcept override;
 
 private:
     void setSurchargePercent(double surchargePercent);

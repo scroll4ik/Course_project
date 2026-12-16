@@ -5,7 +5,7 @@
 #include <iostream>
 #include <string>
 
-#include "core/io/Table.hpp"        
+#include "core/io/Table.hpp"
 
 namespace domain {
 
@@ -17,7 +17,7 @@ public:
     Person(int id, const std::string& name, const std::string& login, const std::string& password);
     virtual ~Person() noexcept = default;
 
-    PersonRole kind() const noexcept { return role(); }
+    PersonRole kind() const noexcept;
     int getId() const noexcept;
     const std::string& getName() const noexcept;
     const std::string& getLogin() const noexcept;
@@ -42,7 +42,9 @@ public:
     // Вывод через базовый тип: делегирует виртуальному printTableRow
     friend std::ostream& operator<<(std::ostream& os, const Person& p);
     friend std::istream& operator>>(std::istream& is, Person& p);
+
 protected:
+    // Столбцы строки пользователя; подкласс дописывает свои
     virtual void readColumns(core::io::RowReader& row);
 
 private:
@@ -52,4 +54,4 @@ private:
     std::string password;
 };
 
-} // namespace domain
+} // namespace domain

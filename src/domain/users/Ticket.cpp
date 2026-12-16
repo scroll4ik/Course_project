@@ -4,12 +4,15 @@
 #include "core/exceptions/Exceptions.hpp"
 #include "core/io/SafeInput.hpp"
 #include "core/time/SimulationClock.hpp"
-#include "core/io/Table.hpp"
 
 namespace domain {
-namespace{
+
 using core::time::formatDate;
 using core::time::formatTime;
+
+bool Ticket::isActive(std::time_t now) const noexcept { return now <= validUntil; }
+
+namespace {
 
 std::string dateTimeCell(std::time_t moment) { return formatDate(moment) + ' ' + formatTime(moment); }
 
@@ -19,7 +22,7 @@ std::time_t parseCell(const std::string& cell) {
         throw core::ValidationException("Ожидались дата и время", core::ErrorCode::ValidationError, "Ticket::time");
     }
     return core::time::parseDateTime(cell.substr(0, space), core::io::trimmed(cell.substr(space)));
-}   
+}
 
 } // namespace
 

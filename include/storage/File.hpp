@@ -1,3 +1,4 @@
+// include/storage/File.hpp
 #pragma once
 
 #include <fstream>
@@ -25,11 +26,11 @@ public:
     void openWrite();
     void close() noexcept;
     bool isOpen() const noexcept;
-    const std::string& path() const noexcept { return filePath; }
+    const std::string& path() const noexcept;
 
     // Прямой доступ для файлов без тегов (билеты, состояние)
-    std::fstream& stream() { requireOpen(); return file; }
-    void check(const char* action) const { checkStream(action); }
+    std::fstream& stream();
+    void check(const char* action) const;
 
     // Формат: таблица без шапки; запись начинается со строки «тип | поля...»
     // (у рейса ниже идёт строка с цепочкой станций)
@@ -72,4 +73,4 @@ private:
     mutable std::fstream file;
 };
 
-} // namespace storage
+} // namespace storage

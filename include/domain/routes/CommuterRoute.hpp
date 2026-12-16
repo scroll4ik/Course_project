@@ -19,9 +19,10 @@ public:
     friend std::istream& operator>>(std::istream& is, CommuterRoute& r);
 
 protected:
-    Money fixedSurcharge() const noexcept override { return flatFee; }
     void writeExtra(std::ostream& os) const override;
     void readExtra(core::io::RowReader& row) override;
+    Money fixedSurcharge() const noexcept override;
+
 private:
     void setFlatFee(Money flatFee);
 

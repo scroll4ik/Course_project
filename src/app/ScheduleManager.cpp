@@ -251,6 +251,13 @@ bool ScheduleManager::editRoute(int id) {
 
 // ---------- Модельное время ----------
 
+std::time_t ScheduleManager::now() const noexcept { return clock.now(); }
+std::string ScheduleManager::clockText() const { return clock.toString(); }
+bool ScheduleManager::isActive(const Route& route) const noexcept { return now() <= route.getDeparture(); }
+const ActionLog& ScheduleManager::getJournal() const noexcept { return journal; }
+const PersonRing& ScheduleManager::getPeople() const noexcept { return people; }
+const RouteRings& ScheduleManager::getRoutes() const noexcept { return routes; }
+
 void ScheduleManager::advanceTime(int minutes, int days) {
     const std::time_t previous = clock.now();
     const std::time_t next = core::time::addCalendar(previous, minutes, days);

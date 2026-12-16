@@ -59,4 +59,13 @@ void File::throwCorrupted(const char* what) const {
                               core::ErrorCode::FileCorrupted, "File");
 }
 
+const std::string& File::path() const noexcept { return filePath; }
+
+std::fstream& File::stream() {
+    requireOpen();
+    return file;
+}
+
+void File::check(const char* action) const { checkStream(action); }
+
 } // namespace storage

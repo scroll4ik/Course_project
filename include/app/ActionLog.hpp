@@ -41,36 +41,17 @@ using LogRecord = std::variant<RouteRecord, BuyTicketRecord, AdvanceTimeRecord>;
 // Новейшая запись всегда под курсором, самая старая - следующая за ней.
 class ActionLog {
 public:
-    explicit ActionLog(std::size_t limit = 10) : maxRecords(std::max<std::size_t>(limit, 1)) {}
+    explicit ActionLog(std::size_t limit = 10);
 
-    bool empty() const noexcept { return records.empty(); }
-    std::size_t size() const noexcept { return records.size(); }
-    std::size_t capacity() const noexcept { return maxRecords; }
-    void clear() noexcept { records.clear(); }
+    bool empty() const noexcept;
+    std::size_t size() const noexcept;
+    std::size_t capacity() const noexcept;
+    void clear() noexcept;
 
-    void push(LogRecord record) {
-        if (records.size() >= maxRecords) {  // вытесняем самую старую запись
-            records.rotateNext();
-            records.removeCurrent();
-            if (!records.empty()) records.rotatePrev();
-        }
-        records.insert(std::move(record));
-    }
-
+    void push(LogRecord record);
     // Последняя запись без удаления: её убирают только после успешного отката
-    const LogRecord& peek() const {
-        if (records.empty()) {
-            throw core::StorageException("Нет действий для отмены",
-                                         core::ErrorCode::ContainerEmpty, "ActionLog::peek");
-        }
-        return records.peek();
-    }
-
-    void pop() {
-        if (records.empty()) return;
-        records.removeCurrent();
-        if (!records.empty()) records.rotatePrev();
-    }
+    const LogRecord& peek() const;
+    void pop();
 
     // Обход от самой старой записи к новейшей: от курсора идут новейшая, затем самая старая и далее
     template <typename Fn>

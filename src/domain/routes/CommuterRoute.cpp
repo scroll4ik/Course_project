@@ -39,6 +39,18 @@ void CommuterRoute::edit() {
     }
 }
 
+Money CommuterRoute::fixedSurcharge() const noexcept { return flatFee; }
+
+void CommuterRoute::writeExtra(std::ostream& os) const {
+    Route::writeExtra(os);
+    os << core::io::kColumnSep << core::io::formatMoney(flatFee);
+}
+
+void CommuterRoute::readExtra(core::io::RowReader& row) {
+    Route::readExtra(row);
+    setFlatFee(core::io::toMoney(row.nextDouble("CommuterRoute::flatFee")));
+}
+
 std::ostream& operator<<(std::ostream& os, const CommuterRoute& r) {
     r.printTableRow(os);
     return os;
@@ -48,16 +60,6 @@ std::istream& operator>>(std::istream& is, CommuterRoute& r) {
     is >> static_cast<Route&>(r);
     r.setFlatFee(core::io::toMoney(core::io::inputDouble(is, "Фиксированный сбор, BYN: ", "CommuterRoute::flatFee", 0.0)));
     return is;
-}
-    
-void CommuterRoute::writeExtra(std::ostream& os) const {
-    Route::writeExtra(os);
-    os << core::io::kColumnSep << core::io::formatMoney(flatFee);
-}
-
-void CommuterRoute::readExtra(core::io::RowReader& row) {
-    Route::readExtra(row);
-    setFlatFee(core::io::toMoney(row.nextDouble("CommuterRoute::flatFee")));
 }
 
 } // namespace domain

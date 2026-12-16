@@ -19,9 +19,9 @@ public:
     friend std::istream& operator>>(std::istream& is, HighSpeedRoute& r);
 
 protected:
-    double kindFactor() const noexcept override { return speedMultiplier; }
     void writeExtra(std::ostream& os) const override;
     void readExtra(core::io::RowReader& row) override;
+    double kindFactor() const noexcept override;
 
 private:
     void setSpeedMultiplier(double speedMultiplier);

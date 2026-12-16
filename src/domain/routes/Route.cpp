@@ -135,6 +135,12 @@ bool Route::hasFreeSeats(int count) const noexcept {
     return !data.seatAccounting || data.freeSeats >= count;
 }
 
+void Route::writeExtra(std::ostream&) const {}
+void Route::readExtra(core::io::RowReader&) {}
+double Route::kindFactor() const noexcept { return 1.0; }
+double Route::comfortFactor() const noexcept { return 1.0; }
+Money Route::fixedSurcharge() const noexcept { return 0; }
+
 void Route::bookSeats(int count) {
     if (count <= 0) {
         throw core::ValidationException("Число бронируемых мест должно быть больше нуля",
@@ -206,6 +212,9 @@ std::istream& operator>>(std::istream& is, Route& r) {
     return is;
 }
 
+// Формат записи - строка таблицы и под ней цепочка станций:
+// id | поезд | скорость | учёт мест | всего | свободно | дата | время | [столбцы вида рейса]
+// станция 1 -> станция 2 -> ... -> станция n
 void Route::writeText(std::ostream& os) const {
     using core::io::kColumnSep;
     os << data.id << kColumnSep << core::io::cleanCell(data.trainName) << kColumnSep << data.speed << kColumnSep

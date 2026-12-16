@@ -7,11 +7,10 @@ namespace domain {
 
 class Admin : public Person {
 public:
-    Admin() = default;
-    Admin(int id, const std::string& name, const std::string& login, const std::string& password)
-        : Person(id, name, login, password) {}
+    Admin();
+    Admin(int id, const std::string& name, const std::string& login, const std::string& password);
 
-    PersonRole role() const noexcept override { return PersonRole::Admin; }
+    PersonRole role() const noexcept override;
 };
 
 } // namespace domain

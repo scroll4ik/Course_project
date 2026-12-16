@@ -39,6 +39,17 @@ void ExpressCommuterRoute::edit() {
     }
 }
 
+double ExpressCommuterRoute::kindFactor() const noexcept { return 1.0 + surchargePercent / 100.0; }
+
+void ExpressCommuterRoute::writeExtra(std::ostream& os) const {
+    CommuterRoute::writeExtra(os);
+    os << core::io::kColumnSep << surchargePercent;
+}
+
+void ExpressCommuterRoute::readExtra(core::io::RowReader& row) {
+    CommuterRoute::readExtra(row);
+    setSurchargePercent(row.nextDouble("ExpressCommuterRoute::surchargePercent"));
+}
 
 std::ostream& operator<<(std::ostream& os, const ExpressCommuterRoute& r) {
     r.printTableRow(os);
@@ -49,15 +60,6 @@ std::istream& operator>>(std::istream& is, ExpressCommuterRoute& r) {
     is >> static_cast<CommuterRoute&>(r);
     r.setSurchargePercent(core::io::inputDouble(is, "Надбавка за экспресс, %: ", "ExpressCommuterRoute::surchargePercent", 0.0));
     return is;
-}
-void ExpressCommuterRoute::writeExtra(std::ostream& os) const {
-    CommuterRoute::writeExtra(os);
-    os << core::io::kColumnSep << surchargePercent;
-}
-
-void ExpressCommuterRoute::readExtra(core::io::RowReader& row) {
-    CommuterRoute::readExtra(row);
-    setSurchargePercent(row.nextDouble("ExpressCommuterRoute::surchargePercent"));
 }
 
 } // namespace domain

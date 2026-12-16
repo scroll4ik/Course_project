@@ -89,4 +89,9 @@ SimulationClock::SimulationClock() {
     current = parseDateTime(formatDate(real), formatTime(real));
 }
 
+std::time_t SimulationClock::now() const noexcept { return current; }
+void SimulationClock::set(std::time_t moment) noexcept { current = moment; }
+void SimulationClock::advance(int minutes, int days) { current = addCalendar(current, minutes, days); }
+std::string SimulationClock::toString() const { return formatDate(current) + ' ' + formatTime(current); }
+
 } // namespace core::time

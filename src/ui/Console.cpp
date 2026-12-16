@@ -245,4 +245,31 @@ void printStatistics(const app::ScheduleManager& manager) {
               << "Места (там, где ведётся учёт): занято " << total - freeSeats << " из " << total << '\n';
 }
 
+void printError(const std::string& text) {
+    std::cout << core::io::paint("Ошибка:", core::io::Style::Error) << ' ' << text << '\n';
+}
+
+void printWarning(const std::string& text) {
+    std::cout << core::io::paint("Предупреждение:", core::io::Style::Warning) << ' ' << text << '\n';
+}
+
+void printDone(const std::string& text) {
+    std::cout << core::io::paint("Готово:", core::io::Style::Success) << ' ' << text << '\n';
+}
+
+void printEmpty(const std::string& text) {
+    std::cout << core::io::paint(text, core::io::Style::Muted) << '\n';
+}
+
+void printHeading(const std::string& text) {
+    std::cout << '\n' << core::io::paint("--- " + text + " ---", core::io::Style::Heading) << '\n';
+}
+
+void waitEnter() {
+    if (!core::io::clearEnabled()) return;
+    std::cout << core::io::paint("Нажмите Enter, чтобы продолжить...", core::io::Style::Muted);
+    std::string line;
+    std::getline(std::cin, line);
+}
+
 } // namespace ui

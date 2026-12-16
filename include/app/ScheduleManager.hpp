@@ -70,12 +70,12 @@ public:
     bool editRoute(int id);
 
     // ---------- Модельное время ----------
-    std::time_t now() const noexcept { return clock.now(); }
-    std::string clockText() const { return clock.toString(); }
+    std::time_t now() const noexcept;
+    std::string clockText() const;
     void advanceTime(int minutes, int days);
     void setTime(std::time_t moment);
     // Единое правило для рейсов, билетов и покупки: активен, пока now <= отправления
-    bool isActive(const domain::Route& route) const noexcept { return now() <= route.getDeparture(); }
+    bool isActive(const domain::Route& route) const noexcept;
 
     // ---------- Поиск и сортировка (только активные рейсы) ----------
     RouteView findRoutes(const RouteFilter& filter, SortMode sortMode) const;
@@ -94,11 +94,11 @@ public:
 
     // ---------- Отмена ----------
     bool undoLast();
-    const ActionLog& getJournal() const noexcept { return journal; }
+    const ActionLog& getJournal() const noexcept;
 
     // ---------- Только чтение для вывода ----------
-    const domain::PersonRing& getPeople() const noexcept { return people; }
-    const domain::RouteRings& getRoutes() const noexcept { return routes; }
+    const domain::PersonRing& getPeople() const noexcept;
+    const domain::RouteRings& getRoutes() const noexcept;
 
 private:
     std::unique_ptr<domain::Route>* slotOf(int routeId);
