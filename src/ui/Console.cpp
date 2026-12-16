@@ -3,7 +3,7 @@
 
 #include <variant>
 
-#include "core/containers/CircularListAlgorithms.hpp"
+#include "core/containers/CircularList.hpp"
 #include "core/io/SafeInput.hpp"
 #include "core/time/SimulationClock.hpp"
 #include "domain/routes/CommuterRoute.hpp"

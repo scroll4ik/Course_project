@@ -6,7 +6,7 @@
 #include <utility>
 #include <variant>
 
-#include "core/containers/CircularListAlgorithms.hpp"
+#include "core/containers/CircularList.hpp"
 #include "core/exceptions/Exceptions.hpp"
 #include "domain/Factories.hpp"
 #include "domain/users/Admin.hpp"

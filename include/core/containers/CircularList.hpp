@@ -1,13 +1,77 @@
 #pragma once
 
 #include <cstddef>
+#include <iterator>
+#include <type_traits>
 #include <utility>
 
-#include "core/containers/CircularListIterator.hpp"
 #include "core/exceptions/Exceptions.hpp"
 
 namespace core {
 
+template <typename T>
+class CircularList;
+
+namespace detail {
+
+// Узел кольца: данные + два указателя
+template <typename T>
+struct CircularNode {
+    T data;
+    CircularNode* next;
+    CircularNode* prev;
+
+    template <typename... Args>
+    explicit CircularNode(Args&&... args);
+};
+
+} // namespace detail
+
+template <typename T, bool IsConst>
+class CircularListIterator {
+public:
+    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type        = T;
+    using difference_type   = std::ptrdiff_t;
+    using pointer           = std::conditional_t<IsConst, const T*, T*>;
+    using reference         = std::conditional_t<IsConst, const T&, T&>;
+
+private:
+    using Node    = detail::CircularNode<T>;
+    using NodePtr = std::conditional_t<IsConst, const Node*, Node*>;
+
+    NodePtr node = nullptr;
+    difference_type visited = 0;
+
+    CircularListIterator(NodePtr node, difference_type visited) noexcept;
+
+    template <typename, bool> friend class CircularListIterator;
+    friend class CircularList<T>;
+
+public:
+    CircularListIterator() = default;
+
+    // Неявное приведение iterator -> const_iterator
+    template <bool Other, std::enable_if_t<IsConst && !Other, int> = 0>
+    CircularListIterator(const CircularListIterator<T, Other>& other) noexcept;
+
+    reference operator*() const noexcept;
+    pointer operator->() const noexcept;
+
+    CircularListIterator& operator++() noexcept;
+    CircularListIterator operator++(int) noexcept;
+    CircularListIterator& operator--() noexcept;
+    CircularListIterator operator--(int) noexcept;
+
+    friend bool operator==(const CircularListIterator& a,
+                           const CircularListIterator& b) noexcept {
+        return a.node == b.node && a.visited == b.visited;
+    }
+    friend bool operator!=(const CircularListIterator& a,
+                           const CircularListIterator& b) noexcept {
+        return !(a == b);
+    }
+};
 
 template <typename T>
 class CircularList {
@@ -23,147 +87,68 @@ public:
     using const_iterator = CircularListIterator<T, true>;
 
     CircularList() = default;
-    ~CircularList() { clear(); }
+    ~CircularList();
 
-    CircularList(const CircularList& other) { cloneFrom(other); }
+    CircularList(const CircularList& other);
+    CircularList& operator=(const CircularList& other);
+    CircularList(CircularList&& other) noexcept;
+    CircularList& operator=(CircularList&& other) noexcept;
 
-    CircularList& operator=(const CircularList& other) {
-        if (this != &other) {
-            CircularList tmp(other);
-            swap(tmp);
-        }
-        return *this;
-    }
+    void swap(CircularList& other) noexcept;
 
-    CircularList(CircularList&& other) noexcept
-        : current(other.current), count(other.count) {
-        other.current = nullptr;
-        other.count = 0;
-    }
+    std::size_t size() const noexcept;
+    bool empty() const noexcept;
 
-    CircularList& operator=(CircularList&& other) noexcept {
-        if (this != &other) {
-            clear();
-            current = other.current;
-            count = other.count;
-            other.current = nullptr;
-            other.count = 0;
-        }
-        return *this;
-    }
-
-    void swap(CircularList& other) noexcept {
-        using std::swap;
-        swap(current, other.current);
-        swap(count, other.count);
-    }
-
-    std::size_t size() const noexcept { return count; }
-    bool empty() const noexcept { return count == 0; }
-
-    T& peek() {
-        checkNotEmpty();
-        return current->data;
-    }
-    const T& peek() const {
-        checkNotEmpty();
-        return current->data;
-    }
+    T& peek();
+    const T& peek() const;
 
     // Вставляет ПОСЛЕ курсора и делает новый элемент курсором
-    void insert(const T& value) { insertImpl(value); }
-    void insert(T&& value) { insertImpl(std::move(value)); }
+    void insert(const T& value);
+    void insert(T&& value);
 
     template <typename... Args>
-    void emplace(Args&&... args) { insertImpl(T(std::forward<Args>(args)...)); }
+    void emplace(Args&&... args);
 
     // Удаляет текущий; курсором становится следующий
-    T removeCurrent() {
-        checkNotEmpty();
-        Node* victim = current;
-        Node* next = victim->next;
-        T result = std::move(victim->data);
+    T removeCurrent();
 
-        if (count == 1) {
-            current = nullptr;
-        } else {
-            victim->prev->next = next;
-            next->prev = victim->prev;
-            current = next;
-        }
-        delete victim;
-        --count;
-        return result;
-    }
+    void clear() noexcept;
 
-    void clear() noexcept {
-        if (current == nullptr) {
-            count = 0;
-            return;
-        }
-        Node* node = current;
-        for (std::size_t i = 0; i < count; ++i) {
-            Node* next = node->next;
-            delete node;
-            node = next;
-        }
-        current = nullptr;
-        count = 0;
-    }
+    void rotateNext(std::size_t n = 1) noexcept;
+    void rotatePrev(std::size_t n = 1) noexcept;
 
-    void rotateNext(std::size_t n = 1) noexcept {
-        if (current == nullptr || n == 0) return;
-        n %= count;
-        for (std::size_t i = 0; i < n; ++i) current = current->next;
-    }
-
-    void rotatePrev(std::size_t n = 1) noexcept {
-        if (current == nullptr || n == 0) return;
-        n %= count;
-        for (std::size_t i = 0; i < n; ++i) current = current->prev;
-    }
-
-    iterator begin() noexcept { return iterator(current, 0); }
-    iterator end() noexcept { return iterator(current, static_cast<std::ptrdiff_t>(count)); }
-
-    const_iterator begin() const noexcept { return const_iterator(current, 0); }
-    const_iterator end() const noexcept { return const_iterator(current, static_cast<std::ptrdiff_t>(count)); }
-
-    const_iterator cbegin() const noexcept { return begin(); }
-    const_iterator cend() const noexcept { return end(); }
+    iterator begin() noexcept;
+    iterator end() noexcept;
+    const_iterator begin() const noexcept;
+    const_iterator end() const noexcept;
+    const_iterator cbegin() const noexcept;
+    const_iterator cend() const noexcept;
 
 private:
-    void checkNotEmpty() const {
-        if (empty()) {
-            throw StorageException("Кольцевой список пуст",
-                                   ErrorCode::ContainerEmpty,
-                                   "CircularList");
-        }
-    }
+    void checkNotEmpty() const;
 
     template <typename U>
-    void insertImpl(U&& value) {
-        Node* node = new Node(std::forward<U>(value));
-        if (current == nullptr) {
-            node->next = node;
-            node->prev = node;
-        } else {
-            Node* after = current->next;
-            node->next = after;
-            node->prev = current;
-            current->next = node;
-            after->prev = node;
-        }
-        current = node;
-        ++count;
-    }
+    void insertImpl(U&& value);
 
-    void cloneFrom(const CircularList& other) {
-        CircularList tmp;
-        for (const T& value : other) tmp.insert(value);  // порядок обхода от курсора other
-        tmp.rotateNext();                                // insert сдвигает курсор на последний - вернуть на первый
-        swap(tmp);
-    }
+    void cloneFrom(const CircularList& other);
+};
+
+class CircularListAlgorithms {
+public:
+    template <typename Iter, typename Predicate>
+    static std::size_t countIf(Iter first, Iter last, Predicate pred);
+
+    template <typename T, typename Predicate>
+    static CircularList<T> filter(const CircularList<T>& list, Predicate pred);
+
+    // Сортировка пузырьком по значению; позиции узлов не меняются
+    template <typename T, typename Compare>
+    static void sort(CircularList<T>& list, Compare comp);
+
+    template <typename T, typename Predicate>
+    static std::size_t countIf(const CircularList<T>& list, Predicate pred);
 };
 
 } // namespace core
+
+#include "core/containers/CircularList.tpp"
