@@ -158,8 +158,6 @@ private:
         ++count;
     }
 
-    // Копия строится во временном кольце: если копирование элемента бросит исключение,
-    // временное кольцо освободит уже созданные узлы, а *this останется пустым
     void cloneFrom(const CircularList& other) {
         CircularList tmp;
         for (const T& value : other) tmp.insert(value);  // порядок обхода от курсора other
@@ -168,4 +166,4 @@ private:
     }
 };
 
-} // namespace core
+} // namespace core

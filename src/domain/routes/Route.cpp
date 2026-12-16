@@ -206,35 +206,34 @@ std::istream& operator>>(std::istream& is, Route& r) {
     return is;
 }
 
-// Формат записи:
-// id speed accounting total free
-// название поезда
-// дата
-// время
-// n
-// название станции 1
-// ...
-// название станции n
 void Route::writeText(std::ostream& os) const {
-    os << data.id << ' ' << data.speed << ' ' << (data.seatAccounting ? 1 : 0) << ' '
-       << data.totalSeats << ' ' << data.freeSeats << '\n'
-       << data.trainName << '\n'
-       << core::time::formatDate(data.departure) << '\n'
-       << core::time::formatTime(data.departure) << '\n'
-       << data.stationNames.size();
-    for (const std::string& name : data.stationNames) os << '\n' << name;
+    using core::io::kColumnSep;
+    os << data.id << kColumnSep << core::io::cleanCell(data.trainName) << kColumnSep << data.speed << kColumnSep
+       << (data.seatAccounting ? 1 : 0) << kColumnSep << data.totalSeats << kColumnSep << data.freeSeats << kColumnSep
+       << core::time::formatDate(data.departure) << kColumnSep << core::time::formatTime(data.departure);
+    writeExtra(os);
+    os << '\n';
+    for (std::size_t i = 0; i < data.stationNames.size(); ++i) {
+        os << (i ? " -> " : "") << core::io::cleanCell(data.stationNames[i]);
+    }
 }
 
 void Route::readText(std::istream& is) {
+    core::io::RowReader row(core::io::readRowLine(is, "Route::row"));
     Data d;
-    d.id = core::io::inputInt(is, "", "Route::id");
-    d.speed = core::io::inputDouble(is, "", "Route::speed");
-    d.seatAccounting = core::io::inputBool(is, "", "Route::seatAccounting");
-    d.totalSeats = core::io::inputInt(is, "", "Route::totalSeats", 0);
-    d.freeSeats = core::io::inputInt(is, "", "Route::freeSeats", 0);
-    d.trainName = core::io::inputLine(is, "", "Route::trainName");
-    d.departure = readDeparture(is, "", "");
-    d.stationNames = readStationNames(is, "", false);
+    d.id = row.nextInt("Route::id");
+    d.trainName = row.next("Route::trainName");
+    d.speed = row.nextDouble("Route::speed");
+    d.seatAccounting = row.nextInt("Route::seatAccounting", 0, 1) == 1;
+    d.totalSeats = row.nextInt("Route::totalSeats", 0);
+    d.freeSeats = row.nextInt("Route::freeSeats", 0);
+    const std::string date = row.next("Route::departureDate");
+    d.departure = core::time::parseDateTime(date, row.next("Route::departureTime"));
+    readExtra(row);
+
+    core::io::RowReader chain(core::io::readRowLine(is, "Route::stations"), "->");
+    do d.stationNames.push_back(chain.next("Route::stationName"));
+    while (chain.hasNext());
     validate(d);
     data = d;
 }

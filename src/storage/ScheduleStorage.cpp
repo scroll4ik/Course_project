@@ -56,19 +56,16 @@ void ScheduleStorage::loadRoutes(domain::RouteKind kind, domain::RouteRing& rout
 
 // Формат: число билетов, затем для каждого ID владельца и поля билета
 void ScheduleStorage::saveTickets(const domain::PersonRing& persons) const {
-    std::vector<OwnedTicket> all;
-    for (const auto& person : persons) {
-        if (const auto* client = dynamic_cast<const domain::Client*>(person.get())) {
-            for (const auto& ticket : client->tickets) all.emplace_back(client->getId(), ticket);
-        }
-    }
     File file(ticketsPath());
     file.openWrite();
-    file.stream() << all.size() << '\n';
-    for (const auto& [clientId, ticket] : all) {
-        file.stream() << clientId << '\n';
-        ticket.writeText(file.stream());
-        file.stream() << '\n';
+    for (const auto& person : persons) {
+        const auto* client = dynamic_cast<const domain::Client*>(person.get());
+        if (!client) continue;
+        for (const auto& ticket : client->tickets) {
+            file.stream() << client->getId() << core::io::kColumnSep;
+            ticket.writeText(file.stream());
+            file.stream() << '\n';
+        }
     }
     file.check("запись билетов");
 }
@@ -78,11 +75,11 @@ std::vector<OwnedTicket> ScheduleStorage::loadTickets() const {
     if (!File::exists(ticketsPath())) return result;
     File file(ticketsPath());
     file.openRead();
-    const int count = core::io::inputInt(file.stream(), "", "tickets.txt", 0);
-    for (int i = 0; i < count; ++i) {
-        const int clientId = core::io::inputInt(file.stream(), "", "Ticket::clientId", 1);
+    while (file.stream() >> std::ws, file.stream().peek() != std::char_traits<char>::eof()) {
+        core::io::RowReader row(core::io::readRowLine(file.stream(), "tickets.txt"));
+        const int clientId = row.nextInt("Ticket::clientId", 1);
         domain::Ticket ticket;
-        ticket.readText(file.stream());
+        ticket.readRow(row);
         result.emplace_back(clientId, ticket);
     }
     return result;

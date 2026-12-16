@@ -61,17 +61,6 @@ void Person::printTableHeader(std::ostream& os) const {
     core::io::printCell(os, "Логин", 14);
 }
 
-void Person::writeText(std::ostream& os) const {
-    os << id << '\n' << login << '\n' << password << '\n' << name;
-}
-
-void Person::readText(std::istream& is) {
-    setId(core::io::inputInt(is, "", "Person::id"));
-    setLogin(core::io::inputLine(is, "", "Person::login"));
-    setPassword(core::io::inputLine(is, "", "Person::password"));
-    setName(core::io::inputLine(is, "", "Person::name"));
-}
-
 void Person::printTableRow(std::ostream& os) const {
     os << '|';
     core::io::printCell(os, std::to_string(id), 5, core::io::Align::Right);
@@ -120,5 +109,23 @@ void Person::edit(const LoginTaken& loginTaken) {
         default: break;
     }
 }
+void Person::writeText(std::ostream& os) const {
+    using core::io::kColumnSep;
+    os << id << kColumnSep << core::io::cleanCell(login) << kColumnSep << core::io::cleanCell(password)
+       << kColumnSep << core::io::cleanCell(name);
+}
 
-} // namespace domain
+void Person::readText(std::istream& is) {
+    core::io::RowReader row(core::io::readRowLine(is, "Person::row"));
+    readColumns(row);
+}
+
+void Person::readColumns(core::io::RowReader& row) {
+    setId(row.nextInt("Person::id"));
+    setLogin(row.next("Person::login"));
+    setPassword(row.next("Person::password"));
+    setName(row.next("Person::name"));
+}
+
+
+} // namespace domain

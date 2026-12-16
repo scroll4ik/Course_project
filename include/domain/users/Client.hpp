@@ -7,6 +7,7 @@
 #include "domain/users/Person.hpp"
 #include "domain/users/Ticket.hpp"
 
+
 namespace domain {
 
 class Client : public Person {
@@ -25,12 +26,12 @@ public:
     void printTableHeader(std::ostream& os) const override;
     void printTableRow(std::ostream& os) const override;
     void writeText(std::ostream& os) const override;
-    void readText(std::istream& is) override;
     void edit(const LoginTaken& loginTaken) override;
 
     friend std::ostream& operator<<(std::ostream& os, const Client& c);
     friend std::istream& operator>>(std::istream& is, Client& c);
-
+protected:
+    void readColumns(core::io::RowReader& row) override;
 private:
     core::io::Money balance;  // копейки
 };

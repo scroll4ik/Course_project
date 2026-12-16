@@ -38,6 +38,7 @@ T readNumber(std::istream& is, const char* prompt, const char* field,
             ErrorCode::ValueOutOfRange,
             field);
     }
+    if (&is == &std::cin) is.ignore(std::numeric_limits<std::streamsize>::max(), '\n');  // остаток строки
     return value;
 }
 
@@ -101,4 +102,4 @@ double promptDouble(const char* prompt, double minValue, double maxValue) {
     }
 }
 
-} // namespace core::io
+} // namespace core::io

@@ -22,24 +22,32 @@ template <typename Context>
 struct MenuItem {
     std::string label;
     std::function<MenuResult(Context&)> action;
+    bool pause = true;  // ждать Enter перед очисткой экрана; для подменю не нужно
 };
 
 // Общий исполнитель: печатает 1..N и 0, проверяет номер, вызывает обработчик,
 // ошибки выводит в одном месте. О рейсах и пользователях ничего не знает.
 template <typename Context>
 void runMenu(const std::string& title, Context& context, const std::vector<MenuItem<Context>>& items,
-             const std::string& zeroLabel) {
+             const std::string& zeroLabel, bool clearFirst = true) {
+    bool first = true;
     while (true) {
+        if (clearFirst || !first) core::io::clearScreen();  // на экране остаётся только нужное
+        first = false;
         printHeading(title);
         for (std::size_t i = 0; i < items.size(); ++i) std::cout << i + 1 << ". " << items[i].label << '\n';
         std::cout << "0. " << zeroLabel << '\n';
         try {
             const int choice = core::io::inputInt(std::cin, "Выбор: ", "menu::choice", 0, static_cast<int>(items.size()));
             if (choice == 0) return;
-            if (items[choice - 1].action(context) == MenuResult::Exit) return;
+            const MenuItem<Context>& item = items[choice - 1];
+            const MenuResult result = item.action(context);
+            if (item.pause) waitEnter();
+            if (result == MenuResult::Exit) return;
         } catch (const std::exception& ex) {
             if (std::cin.eof()) return;  // ввод закончился - выходим из всех меню
             printError(ex.what());
+            waitEnter();
         }
     }
 }
@@ -56,6 +64,7 @@ public:
         Role* user = manager.template authenticate<Role>(login, password);
         if (!user) {
             printError("неверный логин, пароль или роль.");
+            waitEnter();
             return;
         }
         if constexpr (std::is_same_v<Role, domain::Admin>) runAdmin(*user);

@@ -39,16 +39,6 @@ void ZoneCommuterRoute::edit() {
     }
 }
 
-void ZoneCommuterRoute::writeText(std::ostream& os) const {
-    CommuterRoute::writeText(os);
-    os << '\n' << zoneCount;
-}
-
-void ZoneCommuterRoute::readText(std::istream& is) {
-    CommuterRoute::readText(is);
-    setZoneCount(core::io::inputInt(is, "", "ZoneCommuterRoute::zoneCount", 1));
-}
-
 std::ostream& operator<<(std::ostream& os, const ZoneCommuterRoute& r) {
     r.printTableRow(os);
     return os;
@@ -59,5 +49,13 @@ std::istream& operator>>(std::istream& is, ZoneCommuterRoute& r) {
     r.setZoneCount(core::io::inputInt(is, "Число тарифных зон: ", "ZoneCommuterRoute::zoneCount", 1));
     return is;
 }
+void ZoneCommuterRoute::writeExtra(std::ostream& os) const {
+    CommuterRoute::writeExtra(os);
+    os << core::io::kColumnSep << zoneCount;
+}
 
+void ZoneCommuterRoute::readExtra(core::io::RowReader& row) {
+    CommuterRoute::readExtra(row);
+    setZoneCount(row.nextInt("ZoneCommuterRoute::zoneCount", 1));
+}
 } // namespace domain

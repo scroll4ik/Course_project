@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/io/Format.hpp"
+#include "core/io/Table.hpp" 
 
 namespace domain {
 
@@ -25,7 +26,8 @@ struct Ticket {
     bool isActive(std::time_t now) const noexcept { return now <= validUntil; }
 
     void writeText(std::ostream& os) const;
-    void readText(std::istream& is);
+    void readRow(core::io::RowReader& row);
+
 };
 
 } // namespace domain

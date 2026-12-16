@@ -115,50 +115,68 @@ std::unique_ptr<Person> readPerson(const app::ScheduleManager& manager, PersonRo
 
 void printUsers(const PersonRing& users) { printByKind(users, "Пользователей нет."); }
 
-void printRoutes(const RouteRings& rings) {
+void printRoutes(const app::ScheduleManager& manager) {
+    const RouteRings& rings = manager.getRoutes();
     bool any = false;
-    for (const RouteKind kind : kAllRouteKinds) {
-        const RouteRing& ring = rings[ringIndex(kind)];
-        if (ring.empty()) continue;
-        any = true;
-        std::vector<const Route*> sorted;
-        for (const auto& r : ring) sorted.push_back(r.get());
-        std::sort(sorted.begin(), sorted.end(), [](const Route* a, const Route* b) { return a->getId() < b->getId(); });
-        std::cout << "Рейсы, тип «" << routeKindName(kind) << "»:\n";
-        sorted.front()->printTableHeader(std::cout);
-        std::cout << '\n';
-        for (const Route* r : sorted) std::cout << *r << '\n';  // виртуальный вывод
-    }
+    // Один блок: рейсы нужной активности, внутри - по видам и по возрастанию ID
+    auto printPart = [&](bool active, const char* title, core::io::Style style) {
+        bool header = false;
+        for (const RouteKind kind : kAllRouteKinds) {
+            std::vector<const Route*> part;
+            for (const auto& r : rings[ringIndex(kind)]) {
+                if (manager.isActive(*r) == active) part.push_back(r.get());
+            }
+            if (part.empty()) continue;
+            if (!header) {
+                std::cout << core::io::paint(title, style) << '\n';
+                header = true;
+                any = true;
+            }
+            std::sort(part.begin(), part.end(), [](const Route* a, const Route* b) { return a->getId() < b->getId(); });
+            std::cout << "Тип «" << routeKindName(kind) << "»:\n";
+            part.front()->printTableHeader(std::cout);
+            std::cout << '\n';
+            for (const Route* r : part) std::cout << *r << '\n';  // виртуальный вывод
+        }
+    };
+    printPart(true, "== Актуальные рейсы ==", core::io::Style::Success);
+    printPart(false, "== Ушедшие рейсы ==", core::io::Style::Muted);
     if (!any) printEmpty("Расписание пусто.");
 }
 
 void printTickets(const app::ScheduleManager& manager, const Client& client) {
     bool any = false;
-    for (const Ticket& t : client.tickets) {
-        if (!t.isActive(manager.now())) continue;  // ушедшие рейсы скрыты
-        if (!any) {
+    auto printPart = [&](bool active, const char* title, core::io::Style style) {
+        bool header = false;
+        for (const Ticket& t : client.tickets) {
+            if (t.isActive(manager.now()) != active) continue;
+            if (!header) {
+                std::cout << core::io::paint(title, style) << "\n|";
+                core::io::printCell(std::cout, "Билет", 6, Align::Right);
+                core::io::printCell(std::cout, "Рейс", 5, Align::Right);
+                core::io::printCell(std::cout, "Откуда", 16);
+                core::io::printCell(std::cout, "Куда", 16);
+                core::io::printCell(std::cout, "Мест", 4, Align::Right);
+                core::io::printCell(std::cout, "Оплата, BYN", 11, Align::Right);
+                core::io::printCell(std::cout, "Отправление", 16);
+                std::cout << '\n';
+                header = true;
+                any = true;
+            }
             std::cout << '|';
-            core::io::printCell(std::cout, "Билет", 6, Align::Right);
-            core::io::printCell(std::cout, "Рейс", 5, Align::Right);
-            core::io::printCell(std::cout, "Откуда", 16);
-            core::io::printCell(std::cout, "Куда", 16);
-            core::io::printCell(std::cout, "Мест", 4, Align::Right);
-            core::io::printCell(std::cout, "Оплата, BYN", 11, Align::Right);
-            core::io::printCell(std::cout, "Отправление", 16);
+            core::io::printCell(std::cout, std::to_string(t.id), 6, Align::Right);
+            core::io::printCell(std::cout, std::to_string(t.routeId), 5, Align::Right);
+            core::io::printCell(std::cout, t.from, 16);
+            core::io::printCell(std::cout, t.to, 16);
+            core::io::printCell(std::cout, std::to_string(t.seats), 4, Align::Right);
+            core::io::printCell(std::cout, core::io::formatMoney(t.paid), 11, Align::Right);
+            core::io::printCell(std::cout, core::time::formatDate(t.validUntil) + " " + core::time::formatTime(t.validUntil), 16);
             std::cout << '\n';
-            any = true;
         }
-        std::cout << '|';
-        core::io::printCell(std::cout, std::to_string(t.id), 6, Align::Right);
-        core::io::printCell(std::cout, std::to_string(t.routeId), 5, Align::Right);
-        core::io::printCell(std::cout, t.from, 16);
-        core::io::printCell(std::cout, t.to, 16);
-        core::io::printCell(std::cout, std::to_string(t.seats), 4, Align::Right);
-        core::io::printCell(std::cout, core::io::formatMoney(t.paid), 11, Align::Right);
-        core::io::printCell(std::cout, core::time::formatDate(t.validUntil) + " " + core::time::formatTime(t.validUntil), 16);
-        std::cout << '\n';
-    }
-    if (!any) printEmpty("Активных билетов нет.");
+    };
+    printPart(true, "== Актуальные билеты ==", core::io::Style::Success);
+    printPart(false, "== Ушедшие билеты (возврат невозможен) ==", core::io::Style::Muted);
+    if (!any) printEmpty("Билетов нет.");
 }
 
 void printJournal(const app::ActionLog& journal) {

@@ -5,6 +5,8 @@
 #include <iostream>
 #include <string>
 
+#include "core/io/Table.hpp"        
+
 namespace domain {
 
 enum class PersonRole { Admin = 1, Client = 2 };
@@ -40,6 +42,8 @@ public:
     // Вывод через базовый тип: делегирует виртуальному printTableRow
     friend std::ostream& operator<<(std::ostream& os, const Person& p);
     friend std::istream& operator>>(std::istream& is, Person& p);
+protected:
+    virtual void readColumns(core::io::RowReader& row);
 
 private:
     int id;
@@ -48,4 +52,4 @@ private:
     std::string password;
 };
 
-} // namespace domain
+} // namespace domain

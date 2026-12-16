@@ -25,6 +25,13 @@ inline void printDone(const std::string& text) {
 inline void printEmpty(const std::string& text) {
     std::cout << core::io::paint(text, core::io::Style::Muted) << '\n';
 }
+// Пауза перед очисткой экрана, чтобы пользователь успел прочитать вывод (только в терминале)
+inline void waitEnter() {
+    if (!core::io::clearEnabled()) return;
+    std::cout << core::io::paint("Нажмите Enter, чтобы продолжить...", core::io::Style::Muted);
+    std::string line;
+    std::getline(std::cin, line);
+}
 inline void printHeading(const std::string& text) {
     std::cout << '\n' << core::io::paint("--- " + text + " ---", core::io::Style::Heading) << '\n';
 }
@@ -37,7 +44,8 @@ std::unique_ptr<domain::Person> readPerson(const app::ScheduleManager& manager, 
 // ---------- Вывод ----------
 const char* routeKindName(domain::RouteKind kind);
 void printUsers(const domain::PersonRing& users);
-void printRoutes(const domain::RouteRings& routes);
+// Рейсы и билеты печатаются двумя блоками: актуальные и ушедшие (по модельному времени менеджера)
+void printRoutes(const app::ScheduleManager& manager);
 void printRouteTable(const app::ScheduleManager& manager, const app::RouteView& view,
                      const std::string& from, const std::string& to);
 void printRoutePath(const domain::Route& r);

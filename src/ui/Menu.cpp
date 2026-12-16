@@ -102,10 +102,10 @@ Result showDetails(BrowseCtx& c) {
 
 void browseMenu(app::ScheduleManager& m) {
     static const std::vector<MenuItem<BrowseCtx>> items = {
-        {"Все рейсы (по видам)", [](BrowseCtx& c) { printNow(c.m); printRoutes(c.m.getRoutes()); return Result::Continue; }},
+        {"Все рейсы (по видам)", [](BrowseCtx& c) { printNow(c.m); printRoutes(c.m); return Result::Continue; }},
         {"Поиск по параметрам", searchRoutes},
         {"Подробно о рейсе", showDetails},
-        {"Модельное время", timeMenu},
+        {"Модельное время", timeMenu, false},
     };
     BrowseCtx ctx{m};
     runMenu("Просмотр и поиск", ctx, items, "Назад");
@@ -150,6 +150,18 @@ Result clientBalance(ClientCtx& c) {
     return Result::Continue;
 }
 
+Result cancelTicket(ClientCtx& c) {
+    printTickets(c.m, c.client);
+    const int id = askId("ID билета для возврата: ", "Ticket::id");
+    if (!core::io::inputBool(std::cin, "Вернуть билет (1 - да, 0 - нет): ", "menu::confirm")) {
+        printWarning("возврат отменён.");
+        return Result::Continue;
+    }
+    const Money refund = c.m.cancelTicket(c.client, id);
+    printDone("билет возвращён, на баланс вернулось " + core::io::formatMoney(refund) + " BYN");
+    return Result::Continue;
+}
+
 // ---------- Администратор ----------
 
 Result addRoute(AdminCtx& c) {
@@ -173,7 +185,7 @@ Result editRoute(AdminCtx& c) {
 
 Result routesMenu(AdminCtx& c) {
     static const std::vector<MenuItem<AdminCtx>> items = {
-        {"Показать", [](AdminCtx& c) { printRoutes(c.m.getRoutes()); return Result::Continue; }},
+        {"Показать", [](AdminCtx& c) { printRoutes(c.m); return Result::Continue; }},
         {"Добавить", addRoute},
         {"Изменить", editRoute},
         {"Удалить", [](AdminCtx& c) {
@@ -222,9 +234,9 @@ Result usersMenu(AdminCtx& c) {
 template <typename Role>
 void Menu<Role>::runAdmin(Admin& admin) {
     static const std::vector<MenuItem<AdminCtx>> items = {
-        {"Рейсы", routesMenu},
-        {"Пользователи", usersMenu},
-        {"Просмотр и поиск", [](AdminCtx& c) { browseMenu(c.m); return Result::Continue; }},
+        {"Рейсы", routesMenu, false},
+        {"Пользователи", usersMenu, false},
+        {"Просмотр и поиск", [](AdminCtx& c) { browseMenu(c.m); return Result::Continue; }, false},
         {"Статистика", [](AdminCtx& c) { printStatistics(c.m); return Result::Continue; }},
         {"Сохранить данные", [](AdminCtx& c) { c.m.saveAll(); printDone("данные сохранены в папку data/"); return Result::Continue; }},
         {"Загрузить данные", [](AdminCtx& c) {
@@ -247,9 +259,10 @@ void Menu<Role>::runAdmin(Admin& admin) {
 template <typename Role>
 void Menu<Role>::runClient(Client& client) {
     static const std::vector<MenuItem<ClientCtx>> items = {
-        {"Просмотр и поиск рейсов", [](ClientCtx& c) { browseMenu(c.m); return Result::Continue; }},
+        {"Просмотр и поиск рейсов", [](ClientCtx& c) { browseMenu(c.m); return Result::Continue; }, false},
         {"Купить билет", buyTicket},
         {"Мои билеты", [](ClientCtx& c) { printTickets(c.m, c.client); return Result::Continue; }},
+        {"Вернуть билет", cancelTicket},
         {"Баланс", clientBalance},
     };
     ClientCtx ctx{manager, client};

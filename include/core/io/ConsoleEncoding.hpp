@@ -25,6 +25,12 @@ inline bool& colorEnabled() {
     return enabled;
 }
 
+// Очистка экрана разрешена только в настоящем терминале: в файл коды не попадают
+inline bool& clearEnabled() {
+    static bool enabled = false;
+    return enabled;
+}
+
 // Есть ли у stdout терминал, понимающий ANSI-последовательности
 inline bool terminalSupportsColor() {
 #ifdef _WIN32
@@ -53,7 +59,14 @@ inline void setupConsole(ColorMode mode) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
-    colorEnabled() = mode == ColorMode::Always || (mode == ColorMode::Auto && terminalSupportsColor());
+    const bool terminal = terminalSupportsColor();
+    colorEnabled() = mode == ColorMode::Always || (mode == ColorMode::Auto && terminal);
+    clearEnabled() = terminal;
+}
+
+// Стирает экран и историю прокрутки, курсор в начало
+inline void clearScreen() {
+    if (clearEnabled()) std::fputs("\033[2J\033[3J\033[H", stdout);
 }
 
 // Окрашенный фрагмент; стиль сбрасывается сразу после него. Без цвета - тот же текст

@@ -39,16 +39,6 @@ void HighSpeedRoute::edit() {
     }
 }
 
-void HighSpeedRoute::writeText(std::ostream& os) const {
-    LongDistanceRoute::writeText(os);
-    os << '\n' << speedMultiplier;
-}
-
-void HighSpeedRoute::readText(std::istream& is) {
-    LongDistanceRoute::readText(is);
-    setSpeedMultiplier(core::io::inputDouble(is, "", "HighSpeedRoute::speedMultiplier", 1.0));
-}
-
 std::ostream& operator<<(std::ostream& os, const HighSpeedRoute& r) {
     r.printTableRow(os);
     return os;
@@ -59,5 +49,15 @@ std::istream& operator>>(std::istream& is, HighSpeedRoute& r) {
     r.setSpeedMultiplier(core::io::inputDouble(is, "Коэффициент скорости: ", "HighSpeedRoute::speedMultiplier", 1.0));
     return is;
 }
+void HighSpeedRoute::writeExtra(std::ostream& os) const {
+    LongDistanceRoute::writeExtra(os);
+    os << core::io::kColumnSep << speedMultiplier;
+}
+
+void HighSpeedRoute::readExtra(core::io::RowReader& row) {
+    LongDistanceRoute::readExtra(row);
+    setSpeedMultiplier(row.nextDouble("HighSpeedRoute::speedMultiplier"));
+}
+
 
 } // namespace domain

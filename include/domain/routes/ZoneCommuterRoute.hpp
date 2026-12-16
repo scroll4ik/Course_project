@@ -15,12 +15,11 @@ public:
     void printTableHeader(std::ostream& os) const override;
     void printTableRow(std::ostream& os) const override;
     void edit() override;
-
-    void writeText(std::ostream& os) const override;
-    void readText(std::istream& is) override;
-
     friend std::ostream& operator<<(std::ostream& os, const ZoneCommuterRoute& r);
     friend std::istream& operator>>(std::istream& is, ZoneCommuterRoute& r);
+protected:
+    void writeExtra(std::ostream& os) const override;
+    void readExtra(core::io::RowReader& row) override;
 
 private:
     void setZoneCount(int zoneCount);

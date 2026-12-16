@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/io/Table.hpp"   // добавить к #include
 #include "core/io/Format.hpp"
 
 namespace domain {
@@ -79,6 +80,8 @@ protected:
     virtual double kindFactor() const noexcept { return 1.0; }
     virtual double comfortFactor() const noexcept { return 1.0; }
     virtual Money fixedSurcharge() const noexcept { return 0; }
+    virtual void writeExtra(std::ostream&) const {}
+    virtual void readExtra(core::io::RowReader&) {}
 
 private:
     // Поля базового рейса. Ввод, чтение и правка собирают новое значение во временной копии,

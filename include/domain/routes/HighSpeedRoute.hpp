@@ -15,14 +15,13 @@ public:
     void printTableRow(std::ostream& os) const override;
     void edit() override;
 
-    void writeText(std::ostream& os) const override;
-    void readText(std::istream& is) override;
-
     friend std::ostream& operator<<(std::ostream& os, const HighSpeedRoute& r);
     friend std::istream& operator>>(std::istream& is, HighSpeedRoute& r);
 
 protected:
     double kindFactor() const noexcept override { return speedMultiplier; }
+    void writeExtra(std::ostream& os) const override;
+    void readExtra(core::io::RowReader& row) override;
 
 private:
     void setSpeedMultiplier(double speedMultiplier);

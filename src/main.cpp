@@ -31,8 +31,8 @@ int main() {
     using ui::MenuItem;
     using ui::MenuResult;
     static const std::vector<MenuItem<MainCtx>> items = {
-        {"Войти как клиент", [](MainCtx& c) { ui::Menu<domain::Client>(c.m).run(); return MenuResult::Continue; }},
-        {"Войти как администратор", [](MainCtx& c) { ui::Menu<domain::Admin>(c.m).run(); return MenuResult::Continue; }},
+        {"Войти как клиент", [](MainCtx& c) { ui::Menu<domain::Client>(c.m).run(); return MenuResult::Continue; }, false},
+        {"Войти как администратор", [](MainCtx& c) { ui::Menu<domain::Admin>(c.m).run(); return MenuResult::Continue; }, false},
         {"Регистрация клиента", [](MainCtx& c) {
             c.m.addPerson(ui::readPerson(c.m, domain::PersonRole::Client));
             ui::printDone("регистрация завершена, войдите как клиент");
@@ -40,7 +40,7 @@ int main() {
         }},
     };
     MainCtx ctx{manager};
-    ui::runMenu("Расписание поездов", ctx, items, "Выход");
+    ui::runMenu("Расписание поездов", ctx, items, "Выход", false);  // сообщения загрузки не стираем
 
     try {
         if (core::io::inputBool(std::cin, "Сохранить данные перед выходом (1 - да, 0 - нет): ", "menu::saveOnExit")) {

@@ -39,16 +39,6 @@ void NightRoute::edit() {
     }
 }
 
-void NightRoute::writeText(std::ostream& os) const {
-    LongDistanceRoute::writeText(os);
-    os << '\n' << core::io::formatMoney(bedLinenFee);
-}
-
-void NightRoute::readText(std::istream& is) {
-    LongDistanceRoute::readText(is);
-    setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "", "NightRoute::bedLinenFee", 0.0)));
-}
-
 std::ostream& operator<<(std::ostream& os, const NightRoute& r) {
     r.printTableRow(os);
     return os;
@@ -59,5 +49,15 @@ std::istream& operator>>(std::istream& is, NightRoute& r) {
     r.setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "Плата за бельё, BYN: ", "NightRoute::bedLinenFee", 0.0)));
     return is;
 }
+void NightRoute::writeExtra(std::ostream& os) const {
+    LongDistanceRoute::writeExtra(os);
+    os << core::io::kColumnSep << core::io::formatMoney(bedLinenFee);
+}
+
+void NightRoute::readExtra(core::io::RowReader& row) {
+    LongDistanceRoute::readExtra(row);
+    setBedLinenFee(core::io::toMoney(row.nextDouble("NightRoute::bedLinenFee")));
+}
+
 
 } // namespace domain

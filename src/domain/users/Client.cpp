@@ -41,12 +41,12 @@ void Client::printTableRow(std::ostream& os) const {
 // В файле баланс в рублях с копейками - формат users.txt не меняется
 void Client::writeText(std::ostream& os) const {
     Person::writeText(os);
-    os << '\n' << core::io::formatMoney(balance);
+    os << core::io::kColumnSep << core::io::formatMoney(balance);
 }
 
-void Client::readText(std::istream& is) {
-    Person::readText(is);
-    setBalance(core::io::toMoney(core::io::inputDouble(is, "", "Client::balance", 0.0)));
+void Client::readColumns(core::io::RowReader& row) {
+    Person::readColumns(row);
+    setBalance(core::io::toMoney(row.nextDouble("Client::balance")));
 }
 
 std::ostream& operator<<(std::ostream& os, const Client& c) {

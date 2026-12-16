@@ -16,15 +16,13 @@ public:
     void printTableRow(std::ostream& os) const override;
     void edit() override;
 
-    void writeText(std::ostream& os) const override;
-    void readText(std::istream& is) override;
-
     friend std::ostream& operator<<(std::ostream& os, const LongDistanceRoute& r);
     friend std::istream& operator>>(std::istream& is, LongDistanceRoute& r);
 
 protected:
     double comfortFactor() const noexcept override;
-
+    void writeExtra(std::ostream& os) const override;
+    void readExtra(core::io::RowReader& row) override;
 private:
     void setComfortClass(ComfortClass comfortClass);
     void setCarriageCount(int carriageCount);

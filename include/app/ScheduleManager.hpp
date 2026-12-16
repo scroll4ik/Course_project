@@ -88,6 +88,10 @@ public:
     core::io::Money buyTicket(domain::Client& client, int routeId, const std::string& from,
                               const std::string& to, int count);
 
+    // Клиент возвращает свой билет: деньги и места возвращаются, билет удаляется.
+    // Вернуть можно только билет на рейс, который ещё не отправился. Возвращает сумму возврата
+    core::io::Money cancelTicket(domain::Client& client, int ticketId);
+
     // ---------- Отмена ----------
     bool undoLast();
     const ActionLog& getJournal() const noexcept { return journal; }

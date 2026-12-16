@@ -51,16 +51,7 @@ void LongDistanceRoute::edit() {
     }
 }
 
-void LongDistanceRoute::writeText(std::ostream& os) const {
-    Route::writeText(os);
-    os << '\n' << static_cast<int>(comfortClass) << ' ' << carriageCount;
-}
 
-void LongDistanceRoute::readText(std::istream& is) {
-    Route::readText(is);
-    setComfortClass(comfortClassFromInt(core::io::inputInt(is, "", "LongDistanceRoute::comfortClass", 1, 3)));
-    setCarriageCount(core::io::inputInt(is, "", "LongDistanceRoute::carriageCount", 1));
-}
 
 std::ostream& operator<<(std::ostream& os, const LongDistanceRoute& r) {
     r.printTableRow(os);
@@ -72,6 +63,17 @@ std::istream& operator>>(std::istream& is, LongDistanceRoute& r) {
     r.setComfortClass(comfortClassFromInt(core::io::inputInt(is, "Класс комфорта (1-Плацкарт, 2-Купе, 3-Люкс): ", "LongDistanceRoute::comfortClass", 1, 3)));
     r.setCarriageCount(core::io::inputInt(is, "Количество вагонов: ", "LongDistanceRoute::carriageCount", 1));
     return is;
+}
+
+void LongDistanceRoute::writeExtra(std::ostream& os) const {
+    Route::writeExtra(os);
+    os << core::io::kColumnSep << static_cast<int>(comfortClass) << core::io::kColumnSep << carriageCount;
+}
+
+void LongDistanceRoute::readExtra(core::io::RowReader& row) {
+    Route::readExtra(row);
+    setComfortClass(comfortClassFromInt(row.nextInt("LongDistanceRoute::comfortClass", 1, 3)));
+    setCarriageCount(row.nextInt("LongDistanceRoute::carriageCount", 1));
 }
 
 } // namespace domain

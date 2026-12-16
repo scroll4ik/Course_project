@@ -1,4 +1,3 @@
-// include/storage/File.hpp
 #pragma once
 
 #include <fstream>
@@ -8,6 +7,7 @@
 #include <vector>
 
 #include "core/exceptions/Exceptions.hpp"
+#include "core/io/Table.hpp"
 
 namespace storage {
 
@@ -31,14 +31,13 @@ public:
     std::fstream& stream() { requireOpen(); return file; }
     void check(const char* action) const { checkStream(action); }
 
-    // Формат: первая строка - число записей; затем для каждой записи тег типа и поля
+    // Формат: таблица без шапки; запись начинается со строки «тип | поля...»
+    // (у рейса ниже идёт строка с цепочкой станций)
     template <typename T, typename Iterator>
     void writeAll(Iterator first, Iterator last) {
         requireOpen();
-        const auto count = static_cast<std::size_t>(std::distance(first, last));
-        file << count << '\n';
         for (; first != last; ++first) {
-            file << static_cast<int>((*first)->kind()) << '\n';
+            file << static_cast<int>((*first)->kind()) << core::io::kColumnSep;
             (*first)->writeText(file);
             file << '\n';
         }
@@ -48,20 +47,16 @@ public:
     template <typename T>
     std::vector<std::unique_ptr<T>> readAll(const std::function<std::unique_ptr<T>(int)>& factory) {
         requireOpen();
-        std::size_t count = 0;
-        file >> count;
-        checkStream("чтение заголовка");
-
         std::vector<std::unique_ptr<T>> result;
-        result.reserve(count);
-        for (std::size_t i = 0; i < count; ++i) {
+        while (file >> std::ws, file.peek() != std::char_traits<char>::eof()) {
             int tag = 0;
-            file >> tag;
-            checkStream("чтение типа записи");
+            char bar = 0;
+            file >> tag >> bar;
+            if (file.fail() || bar != '|') throwCorrupted("чтение типа записи");
 
             auto item = factory(tag);
             if (!item) throwCorrupted("неизвестный тип записи");
-            item->readText(file);
+            item->readText(file);  // остаток строки; рейс читает и следующую строку с цепочкой
             checkStream("чтение записи");
             result.push_back(std::move(item));
         }
@@ -77,4 +72,4 @@ private:
     mutable std::fstream file;
 };
 
-} // namespace storage
+} // namespace storage

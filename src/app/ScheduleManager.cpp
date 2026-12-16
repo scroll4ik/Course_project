@@ -1,4 +1,4 @@
-    // src/app/ScheduleManager.cpp
+// src/app/ScheduleManager.cpp
 #include "app/ScheduleManager.hpp"
 
 #include <algorithm>
@@ -371,6 +371,21 @@ Money ScheduleManager::buyTicket(Client& client, int routeId, const std::string&
     return total;
 }
 
+core::io::Money ScheduleManager::cancelTicket(Client& client, int ticketId) {
+    auto it = std::find_if(client.tickets.begin(), client.tickets.end(),
+                           [ticketId](const Ticket& t) { return t.id == ticketId; });
+    if (it == client.tickets.end()) throw notFound("Билет не найден", "Ticket::id");
+    if (!it->isActive(now())) {
+        throw core::StorageException("Рейс уже отправился, билет вернуть нельзя",
+                                     core::ErrorCode::BookingFailed, "ScheduleManager::cancelTicket");
+    }
+    const Money refund = it->paid;
+    if (Route* route = findRoute(it->routeId)) route->releaseSeats(it->seats);
+    client.setBalance(client.getBalance() + refund);
+    client.tickets.erase(it);
+    return refund;
+}
+
 // ---------- Отмена ----------
 
 void ScheduleManager::revert(const RouteRecord& record) {
@@ -397,7 +412,7 @@ void ScheduleManager::revert(const BuyTicketRecord& record) {
     if (!client) throw notFound("Клиент покупки не найден", "BuyTicketRecord::clientId");
     auto it = std::find_if(client->tickets.begin(), client->tickets.end(),
                            [&](const Ticket& t) { return t.id == record.ticketId; });
-    if (it == client->tickets.end()) throw notFound("Билет покупки не найден", "BuyTicketRecord::ticketId");
+    if (it == client->tickets.end()) return;  // билет уже возвращён клиентом: откатывать нечего
     if (Route* route = findRoute(record.routeId)) route->releaseSeats(it->seats);
     client->setBalance(client->getBalance() + it->paid);
     client->tickets.erase(it);

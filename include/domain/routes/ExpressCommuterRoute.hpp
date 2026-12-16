@@ -15,14 +15,13 @@ public:
     void printTableRow(std::ostream& os) const override;
     void edit() override;
 
-    void writeText(std::ostream& os) const override;
-    void readText(std::istream& is) override;
-
     friend std::ostream& operator<<(std::ostream& os, const ExpressCommuterRoute& r);
     friend std::istream& operator>>(std::istream& is, ExpressCommuterRoute& r);
 
 protected:
     double kindFactor() const noexcept override { return 1.0 + surchargePercent / 100.0; }
+    void writeExtra(std::ostream& os) const override;
+    void readExtra(core::io::RowReader& row) override;
 
 private:
     void setSurchargePercent(double surchargePercent);
