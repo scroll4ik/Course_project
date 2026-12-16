@@ -2,15 +2,16 @@
 #include "domain/routes/CommuterRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
 
-CommuterRoute::CommuterRoute() : Route(), flatFee(0.0) {}
+using core::io::Align;
 
-void CommuterRoute::setFlatFee(double flatFee) {
-    if (flatFee < 0.0) {
+CommuterRoute::CommuterRoute() : Route(), flatFee(0) {}
+
+void CommuterRoute::setFlatFee(Money flatFee) {
+    if (flatFee < 0) {
         throw core::ValidationException("Сбор не может быть отрицательным",
                                         core::ErrorCode::ValueOutOfRange, "CommuterRoute::flatFee");
     }
@@ -19,43 +20,43 @@ void CommuterRoute::setFlatFee(double flatFee) {
 
 RouteKind CommuterRoute::kind() const noexcept { return RouteKind::Commuter; }
 
-double CommuterRoute::priceBetween(const std::string& from, const std::string& to) const {
-    return Route::priceBetween(from, to) + flatFee;
-}
-
 void CommuterRoute::printTableHeader(std::ostream& os) const {
     Route::printTableHeader(os);
-    core::io::printCell(os, "Сбор", 8);
+    core::io::printCell(os, "Сбор, BYN", 9, Align::Right);
+}
+
+void CommuterRoute::printTableRow(std::ostream& os) const {
+    Route::printTableRow(os);
+    core::io::printCell(os, core::io::formatMoney(flatFee), 9, Align::Right);
 }
 
 void CommuterRoute::edit() {
     std::cout << "Что изменить:\n1. Поля рейса\n2. Фиксированный сбор\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "CommuterRoute::edit", 0, 2)) {
         case 1: Route::edit(); break;
-        case 2: setFlatFee(core::io::inputDouble(std::cin, "Фиксированный сбор (новое значение): ", "CommuterRoute::flatFee", 0.0)); break;
+        case 2: setFlatFee(core::io::toMoney(core::io::inputDouble(std::cin, "Фиксированный сбор, BYN (новое значение): ", "CommuterRoute::flatFee", 0.0))); break;
         default: break;
     }
 }
 
 void CommuterRoute::writeText(std::ostream& os) const {
     Route::writeText(os);
-    os << '\n' << flatFee;
+    os << '\n' << core::io::formatMoney(flatFee);
 }
 
 void CommuterRoute::readText(std::istream& is) {
     Route::readText(is);
-    setFlatFee(core::io::inputDouble(is, "", "CommuterRoute::flatFee", 0.0));
+    setFlatFee(core::io::toMoney(core::io::inputDouble(is, "", "CommuterRoute::flatFee", 0.0)));
 }
 
 std::ostream& operator<<(std::ostream& os, const CommuterRoute& r) {
-    os << static_cast<const Route&>(r);
-    core::io::printCell(os, core::io::formatDouble(r.flatFee, 2), 8);
+    r.printTableRow(os);
     return os;
 }
 
 std::istream& operator>>(std::istream& is, CommuterRoute& r) {
     is >> static_cast<Route&>(r);
-    r.setFlatFee(core::io::inputDouble(is, "Фиксированный сбор: ", "CommuterRoute::flatFee", 0.0));
+    r.setFlatFee(core::io::toMoney(core::io::inputDouble(is, "Фиксированный сбор, BYN: ", "CommuterRoute::flatFee", 0.0)));
     return is;
 }
 

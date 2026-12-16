@@ -28,6 +28,7 @@ public:
 
     virtual PersonRole role() const noexcept = 0;
     virtual void printTableHeader(std::ostream& os) const;
+    virtual void printTableRow(std::ostream& os) const;
 
     virtual void writeText(std::ostream& os) const;
     virtual void readText(std::istream& is);
@@ -36,6 +37,7 @@ public:
     using LoginTaken = std::function<bool(const std::string&)>;
     virtual void edit(const LoginTaken& loginTaken);
 
+    // Вывод через базовый тип: делегирует виртуальному printTableRow
     friend std::ostream& operator<<(std::ostream& os, const Person& p);
     friend std::istream& operator>>(std::istream& is, Person& p);
 
@@ -46,4 +48,4 @@ private:
     std::string password;
 };
 
-} // namespace domain
+} // namespace domain

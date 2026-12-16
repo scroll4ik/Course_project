@@ -1,11 +1,11 @@
 // src/ui/Console.cpp
 #include "ui/Console.hpp"
 
-#include <string>
+#include <variant>
 
 #include "core/containers/CircularListAlgorithms.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
+#include "core/time/SimulationClock.hpp"
 #include "domain/routes/CommuterRoute.hpp"
 #include "domain/routes/ExpressCommuterRoute.hpp"
 #include "domain/routes/HighSpeedRoute.hpp"
@@ -13,11 +13,12 @@
 #include "domain/routes/NightRoute.hpp"
 #include "domain/routes/ZoneCommuterRoute.hpp"
 #include "domain/users/Admin.hpp"
-#include "domain/users/Client.hpp"
 
 namespace ui {
 
 using namespace domain;
+using core::io::Align;
+using core::io::Money;
 
 namespace {
 
@@ -46,61 +47,50 @@ std::unique_ptr<Route> readRoute(RouteKind kind) {
     }
     return nullptr;
 }
-void printRoute(std::ostream& os, const Route& r) {
-    switch (r.kind()) {
-        case RouteKind::Commuter:        os << static_cast<const CommuterRoute&>(r); break;
-        case RouteKind::LongDistance:    os << static_cast<const LongDistanceRoute&>(r); break;
-        case RouteKind::ExpressCommuter: os << static_cast<const ExpressCommuterRoute&>(r); break;
-        case RouteKind::ZoneCommuter:    os << static_cast<const ZoneCommuterRoute&>(r); break;
-        case RouteKind::HighSpeed:       os << static_cast<const HighSpeedRoute&>(r); break;
-        case RouteKind::Night:           os << static_cast<const NightRoute&>(r); break;
-    }
-}
+
 const char* routeKindName(RouteKind kind) {
-    switch (kind) {
-        case RouteKind::Commuter:        return "пригородный";
-        case RouteKind::LongDistance:    return "дальний";
-        case RouteKind::ExpressCommuter: return "экспресс";
-        case RouteKind::ZoneCommuter:    return "зональный";
-        case RouteKind::HighSpeed:       return "скоростной";
-        case RouteKind::Night:           return "ночной";
-    }
-    return "-";
+    static const char* names[] = {"пригородный", "дальний", "экспресс", "зональный", "скоростной", "ночной"};
+    return names[static_cast<int>(kind) - 1];
 }
-void printRouteTable(const app::RouteView& view, const std::function<double(const Route&)>& price) {
+
+void printRouteTable(const app::ScheduleManager& manager, const app::RouteView& view,
+                     const std::string& from, const std::string& to) {
     if (view.empty()) {
-        std::cout << "Подходящих рейсов нет.\n";
+        printEmpty("Подходящих рейсов нет.");
         return;
     }
     std::cout << '|';
-    core::io::printCell(std::cout, "ID", 5);
+    core::io::printCell(std::cout, "ID", 5, Align::Right);
     core::io::printCell(std::cout, "Тип", 12);
     core::io::printCell(std::cout, "Поезд", 18);
     core::io::printCell(std::cout, "Откуда", 16);
     core::io::printCell(std::cout, "Куда", 16);
-    core::io::printCell(std::cout, "Дата", 11);
-    core::io::printCell(std::cout, "Время", 6);
-    core::io::printCell(std::cout, "Цена", 9);
-    core::io::printCell(std::cout, "Места", 9);
+    core::io::printCell(std::cout, "Дата", 10);
+    core::io::printCell(std::cout, "Время", 5);
+    core::io::printCell(std::cout, "Цена, BYN", 9, Align::Right);
+    core::io::printCell(std::cout, "Места", 9, Align::Right);
     std::cout << '\n';
-    for (const Route* row : view) {
-        const Route& r = *row;
+    for (const Route* r : view) {
         std::cout << '|';
-        core::io::printCell(std::cout, std::to_string(r.getId()), 5);
-        core::io::printCell(std::cout, routeKindName(r.kind()), 12);
-        core::io::printCell(std::cout, r.getTrainName(), 18);
-        core::io::printCell(std::cout, r.getOrigin(), 16);
-        core::io::printCell(std::cout, r.getDestination(), 16);
-        core::io::printCell(std::cout, r.getDepartureDate(), 11);
-        core::io::printCell(std::cout, r.getDepartureTime(), 6);
-        core::io::printCell(std::cout, core::io::formatDouble(price(r), 2), 9);
+        core::io::printCell(std::cout, std::to_string(r->getId()), 5, Align::Right);
+        core::io::printCell(std::cout, routeKindName(r->kind()), 12);
+        core::io::printCell(std::cout, r->getTrainName(), 18);
+        core::io::printCell(std::cout, r->getOrigin(), 16);
+        core::io::printCell(std::cout, r->getDestination(), 16);
+        core::io::printCell(std::cout, core::time::formatDate(r->getDeparture()), 10);
+        core::io::printCell(std::cout, core::time::formatTime(r->getDeparture()), 5);
+        // та же цена, что списывается при покупке
+        core::io::printCell(std::cout, core::io::formatMoney(manager.priceFor(*r, from, to)), 9, Align::Right);
+        const bool none = r->isSeatAccounting() && r->getFreeSeats() == 0;
         core::io::printCell(std::cout,
-                            r.isSeatAccounting()
-                                ? std::to_string(r.getFreeSeats()) + "/" + std::to_string(r.getTotalSeats())
-                                : std::string("-"), 9);
+                            r->isSeatAccounting()
+                                ? std::to_string(r->getFreeSeats()) + "/" + std::to_string(r->getTotalSeats())
+                                : std::string("-"),
+                            9, Align::Right, none ? core::io::Style::Warning : core::io::Style::Muted);
         std::cout << '\n';
     }
 }
+
 void printRoutePath(const Route& r) {
     std::cout << "Рейс " << r.getId() << ": ";
     bool first = true;
@@ -118,93 +108,122 @@ std::unique_ptr<Person> readPerson(const app::ScheduleManager& manager, PersonRo
     const int id = manager.nextPersonId();
     if (role == PersonRole::Admin) return std::make_unique<Admin>(id, name, login, password);
 
-    const double balance = core::io::inputDouble(std::cin, "Начальный баланс: ", "Client::balance", 0.0);
+    const Money balance = core::io::toMoney(
+        core::io::inputDouble(std::cin, "Начальный баланс, BYN: ", "Client::balance", 0.0));
     return std::make_unique<Client>(id, name, login, password, balance);
 }
 
-void printUsers(const PersonRing& users) {
-    printByKind(users, "Пользователей нет.", [](std::ostream& os, const Person& p) {
-        if (p.role() == PersonRole::Client) os << static_cast<const Client&>(p);
-        else os << p;
-    });
-}
+void printUsers(const PersonRing& users) { printByKind(users, "Пользователей нет."); }
 
-void printRoutes(const RouteRing& routes) {
-    if (routes.empty()) {
-        std::cout << "Расписание пусто.\n";
-        return;
-    }
+void printRoutes(const RouteRings& rings) {
+    bool any = false;
     for (const RouteKind kind : kAllRouteKinds) {
-        app::RouteView ofKind;
-        for (const auto& r : routes) {
-            if (r->kind() != kind) continue;
-            const Route* ptr = r.get();
-            ofKind.insert(ptr);
-        }
-        if (ofKind.empty()) continue;
-        core::CircularListAlgorithms::sort(ofKind, [](const Route* a, const Route* b) {
-            return a->getId() < b->getId();
-        });
+        const RouteRing& ring = rings[ringIndex(kind)];
+        if (ring.empty()) continue;
+        any = true;
+        std::vector<const Route*> sorted;
+        for (const auto& r : ring) sorted.push_back(r.get());
+        std::sort(sorted.begin(), sorted.end(), [](const Route* a, const Route* b) { return a->getId() < b->getId(); });
         std::cout << "Рейсы, тип «" << routeKindName(kind) << "»:\n";
-        ofKind.peek()->printTableHeader(std::cout);
+        sorted.front()->printTableHeader(std::cout);
         std::cout << '\n';
-        for (const Route* r : ofKind) {
-            printRoute(std::cout, *r);
-            std::cout << '\n';
-        }
+        for (const Route* r : sorted) std::cout << *r << '\n';  // виртуальный вывод
     }
+    if (!any) printEmpty("Расписание пусто.");
 }
 
-void printJournal(app::ActionLog& journal) {
+void printTickets(const app::ScheduleManager& manager, const Client& client) {
+    bool any = false;
+    for (const Ticket& t : client.tickets) {
+        if (!t.isActive(manager.now())) continue;  // ушедшие рейсы скрыты
+        if (!any) {
+            std::cout << '|';
+            core::io::printCell(std::cout, "Билет", 6, Align::Right);
+            core::io::printCell(std::cout, "Рейс", 5, Align::Right);
+            core::io::printCell(std::cout, "Откуда", 16);
+            core::io::printCell(std::cout, "Куда", 16);
+            core::io::printCell(std::cout, "Мест", 4, Align::Right);
+            core::io::printCell(std::cout, "Оплата, BYN", 11, Align::Right);
+            core::io::printCell(std::cout, "Отправление", 16);
+            std::cout << '\n';
+            any = true;
+        }
+        std::cout << '|';
+        core::io::printCell(std::cout, std::to_string(t.id), 6, Align::Right);
+        core::io::printCell(std::cout, std::to_string(t.routeId), 5, Align::Right);
+        core::io::printCell(std::cout, t.from, 16);
+        core::io::printCell(std::cout, t.to, 16);
+        core::io::printCell(std::cout, std::to_string(t.seats), 4, Align::Right);
+        core::io::printCell(std::cout, core::io::formatMoney(t.paid), 11, Align::Right);
+        core::io::printCell(std::cout, core::time::formatDate(t.validUntil) + " " + core::time::formatTime(t.validUntil), 16);
+        std::cout << '\n';
+    }
+    if (!any) printEmpty("Активных билетов нет.");
+}
+
+void printJournal(const app::ActionLog& journal) {
     if (journal.empty()) {
-        std::cout << "Журнал пуст.\n";
+        printEmpty("Журнал пуст.");
         return;
     }
-    static const char* operations[] = {"", "Добавление", "Удаление", "Изменение"};
-    std::cout << "Записей: " << journal.size() << " из " << journal.capacity() << '\n' << '|';
-    core::io::printCell(std::cout, "№", 4);
-    core::io::printCell(std::cout, "Действие", 12);
-    core::io::printCell(std::cout, "ID рейса", 10);
+    printWarning("История хранится только в текущем сеансе, не более " + std::to_string(journal.capacity()) + " записей.");
+    std::cout << '|';
+    core::io::printCell(std::cout, "№", 4, Align::Right);
+    core::io::printCell(std::cout, "Действие", 22);
+    core::io::printCell(std::cout, "Объект", 14);
     std::cout << '\n';
     int number = 0;
-    journal.forEach([&number](const app::LogRecord& r) {
+    journal.forEach([&number](const app::LogRecord& record) {
+        static const char* operations[] = {"", "Добавление рейса", "Удаление рейса", "Изменение рейса"};
+        std::string action, object;
+        std::visit([&](const auto& r) {
+            using T = std::decay_t<decltype(r)>;
+            if constexpr (std::is_same_v<T, app::RouteRecord>) {
+                action = operations[static_cast<int>(r.operation)];
+                object = "рейс " + std::to_string(r.id);
+            } else if constexpr (std::is_same_v<T, app::BuyTicketRecord>) {
+                action = "Покупка билета";
+                object = "билет " + std::to_string(r.ticketId);
+            } else {
+                action = "Перевод времени";
+                object = core::time::formatDate(r.previous) + " " + core::time::formatTime(r.previous);
+            }
+        }, record);
         std::cout << '|';
-        core::io::printCell(std::cout, std::to_string(++number), 4);
-        core::io::printCell(std::cout, operations[static_cast<int>(r.operation)], 12);
-        core::io::printCell(std::cout, std::to_string(r.id), 10);
+        core::io::printCell(std::cout, std::to_string(++number), 4, Align::Right);
+        core::io::printCell(std::cout, action, 22);
+        core::io::printCell(std::cout, object, 14);
         std::cout << '\n';
     });
 }
 
 void printStatistics(const app::ScheduleManager& manager) {
-    const auto& routes = manager.getRoutes();
-    std::cout << "Рейсов: " << routes.size()
-              << ", пользователей: " << manager.getPeople().size() << '\n';
-    if (routes.empty()) return;
-
-    double sum = 0.0;
-    double minPrice = routes.peek()->getTicketPrice();
-    double maxPrice = minPrice;
-    int total = 0;
-    int freeSeats = 0;
-    for (const auto& r : routes) {
-        sum += r->getTicketPrice();
-        minPrice = std::min(minPrice, r->getTicketPrice());
-        maxPrice = std::max(maxPrice, r->getTicketPrice());
-        if (!r->isSeatAccounting()) continue;
-        total += r->getTotalSeats();
-        freeSeats += r->getFreeSeats();
+    const auto& rings = manager.getRoutes();
+    std::size_t count = 0;
+    Money sum = 0, minPrice = 0, maxPrice = 0;
+    int total = 0, freeSeats = 0;
+    for (const auto& ring : rings) {
+        for (const auto& r : ring) {
+            const Money price = r->fullPrice();
+            minPrice = count == 0 ? price : std::min(minPrice, price);
+            maxPrice = count == 0 ? price : std::max(maxPrice, price);
+            sum += price;
+            ++count;
+            if (!r->isSeatAccounting()) continue;
+            total += r->getTotalSeats();
+            freeSeats += r->getFreeSeats();
+        }
     }
+    std::cout << "Рейсов: " << count << ", пользователей: " << manager.getPeople().size() << '\n';
+    if (count == 0) return;
     std::cout << "Рейсов по типам:";
     for (const RouteKind kind : kAllRouteKinds) {
-        const auto count = core::CircularListAlgorithms::countIf(routes,
-            [kind](const auto& r) { return r->kind() == kind; });
-        std::cout << (kind == RouteKind::Commuter ? " " : ", ") << routeKindName(kind) << " " << count;
+        std::cout << (kind == RouteKind::Commuter ? " " : ", ") << routeKindName(kind) << " "
+                  << rings[ringIndex(kind)].size();
     }
-    std::cout << '\n'
-              << "Цена рейса: средняя " << core::io::formatDouble(sum / routes.size(), 2)
-              << ", минимальная " << core::io::formatDouble(minPrice, 2)
-              << ", максимальная " << core::io::formatDouble(maxPrice, 2) << '\n'
+    std::cout << "\nЦена рейса, BYN: средняя " << core::io::formatMoney(sum / static_cast<Money>(count))
+              << ", минимальная " << core::io::formatMoney(minPrice)
+              << ", максимальная " << core::io::formatMoney(maxPrice) << '\n'
               << "Места (там, где ведётся учёт): занято " << total - freeSeats << " из " << total << '\n';
 }
 

@@ -1,19 +1,19 @@
 // include/domain/routes/LongDistanceRoute.hpp
 #pragma once
 
-#include "domain/routes/Route.hpp"
 #include "domain/routes/ComfortClass.hpp"
+#include "domain/routes/Route.hpp"
 
 namespace domain {
 
-// Рейс дальнего следования: класс комфорта и число вагонов.
+// Рейс дальнего следования: класс комфорта (коэффициент 1,0 / 1,5 / 2,5) и число вагонов.
 class LongDistanceRoute : public Route {
 public:
     LongDistanceRoute();
 
     RouteKind kind() const noexcept override;
-    double priceBetween(const std::string& from, const std::string& to) const override;  // × коэффициент комфорта
     void printTableHeader(std::ostream& os) const override;
+    void printTableRow(std::ostream& os) const override;
     void edit() override;
 
     void writeText(std::ostream& os) const override;
@@ -21,6 +21,9 @@ public:
 
     friend std::ostream& operator<<(std::ostream& os, const LongDistanceRoute& r);
     friend std::istream& operator>>(std::istream& is, LongDistanceRoute& r);
+
+protected:
+    double comfortFactor() const noexcept override;
 
 private:
     void setComfortClass(ComfortClass comfortClass);

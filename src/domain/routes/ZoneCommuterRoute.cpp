@@ -2,10 +2,11 @@
 #include "domain/routes/ZoneCommuterRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
+
+using core::io::Align;
 
 ZoneCommuterRoute::ZoneCommuterRoute() : CommuterRoute(), zoneCount(1) {}
 
@@ -21,7 +22,12 @@ RouteKind ZoneCommuterRoute::kind() const noexcept { return RouteKind::ZoneCommu
 
 void ZoneCommuterRoute::printTableHeader(std::ostream& os) const {
     CommuterRoute::printTableHeader(os);
-    core::io::printCell(os, "Зон", 5);
+    core::io::printCell(os, "Зон", 4, Align::Right);
+}
+
+void ZoneCommuterRoute::printTableRow(std::ostream& os) const {
+    CommuterRoute::printTableRow(os);
+    core::io::printCell(os, std::to_string(zoneCount), 4, Align::Right);
 }
 
 void ZoneCommuterRoute::edit() {
@@ -44,8 +50,7 @@ void ZoneCommuterRoute::readText(std::istream& is) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ZoneCommuterRoute& r) {
-    os << static_cast<const CommuterRoute&>(r);
-    core::io::printCell(os, std::to_string(r.zoneCount), 5);
+    r.printTableRow(os);
     return os;
 }
 

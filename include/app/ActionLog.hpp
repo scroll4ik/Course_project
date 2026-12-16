@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <ctime>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "core/containers/CircularList.hpp"
 #include "core/exceptions/Exceptions.hpp"
@@ -13,15 +15,29 @@ namespace app {
 
 enum class Operation { Add = 1, Remove = 2, Edit = 3 };
 
-// Одна запись журнала: что сделали с рейсом и каким он был до действия
-struct LogRecord {
+// Изменение расписания: что сделали с рейсом и каким он был до действия
+struct RouteRecord {
     Operation operation;
     int id;
-    int tag;               // тип рейса для фабрики (нужен при откате удаления)
+    int tag;               // вид рейса для фабрики
     std::string snapshot;  // текст рейса до действия (удаление и изменение)
 };
 
-// Журнал действий на кольце ограниченного размера.
+// Покупка: отмена убирает билет, возвращает уплаченную сумму и места
+struct BuyTicketRecord {
+    int clientId;
+    int routeId;
+    int ticketId;
+};
+
+// Перевод модельных часов: отмена возвращает прежнее время (видимость, но не деньги)
+struct AdvanceTimeRecord {
+    std::time_t previous;
+};
+
+using LogRecord = std::variant<RouteRecord, BuyTicketRecord, AdvanceTimeRecord>;
+
+// Журнал действий на кольце ограниченного размера, общий для всех видов записей.
 // Новейшая запись всегда под курсором, самая старая - следующая за ней.
 class ActionLog {
 public:
@@ -41,23 +57,29 @@ public:
         records.insert(std::move(record));
     }
 
-    LogRecord pop() {
+    // Последняя запись без удаления: её убирают только после успешного отката
+    const LogRecord& peek() const {
         if (records.empty()) {
             throw core::StorageException("Нет действий для отмены",
-                                         core::ErrorCode::ContainerEmpty, "ActionLog::pop");
+                                         core::ErrorCode::ContainerEmpty, "ActionLog::peek");
         }
-        LogRecord record = records.removeCurrent();
-        if (!records.empty()) records.rotatePrev();
-        return record;
+        return records.peek();
     }
 
-    // Обход от самой старой записи к новейшей
-    template <typename Fn>
-    void forEach(Fn fn) {
+    void pop() {
         if (records.empty()) return;
-        records.rotateNext();
-        for (const auto& record : records) fn(record);
-        records.rotatePrev();
+        records.removeCurrent();
+        if (!records.empty()) records.rotatePrev();
+    }
+
+    // Обход от самой старой записи к новейшей: от курсора идут новейшая, затем самая старая и далее
+    template <typename Fn>
+    void forEach(Fn fn) const {
+        auto it = records.cbegin();
+        if (it == records.cend()) return;
+        const LogRecord& newest = *it;
+        for (++it; it != records.cend(); ++it) fn(*it);
+        fn(newest);
     }
 
 private:

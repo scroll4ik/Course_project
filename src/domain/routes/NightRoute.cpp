@@ -2,15 +2,16 @@
 #include "domain/routes/NightRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
 
-NightRoute::NightRoute() : LongDistanceRoute(), bedLinenFee(0.0) {}
+using core::io::Align;
 
-void NightRoute::setBedLinenFee(double bedLinenFee) {
-    if (bedLinenFee < 0.0) {
+NightRoute::NightRoute() : LongDistanceRoute(), bedLinenFee(0) {}
+
+void NightRoute::setBedLinenFee(Money bedLinenFee) {
+    if (bedLinenFee < 0) {
         throw core::ValidationException("Плата за бельё не может быть отрицательной",
                                         core::ErrorCode::ValueOutOfRange, "NightRoute::bedLinenFee");
     }
@@ -19,43 +20,43 @@ void NightRoute::setBedLinenFee(double bedLinenFee) {
 
 RouteKind NightRoute::kind() const noexcept { return RouteKind::Night; }
 
-double NightRoute::priceBetween(const std::string& from, const std::string& to) const {
-    return LongDistanceRoute::priceBetween(from, to) + bedLinenFee;
-}
-
 void NightRoute::printTableHeader(std::ostream& os) const {
     LongDistanceRoute::printTableHeader(os);
-    core::io::printCell(os, "Бельё", 8);
+    core::io::printCell(os, "Бельё, BYN", 10, Align::Right);
+}
+
+void NightRoute::printTableRow(std::ostream& os) const {
+    LongDistanceRoute::printTableRow(os);
+    core::io::printCell(os, core::io::formatMoney(bedLinenFee), 10, Align::Right);
 }
 
 void NightRoute::edit() {
     std::cout << "Что изменить:\n1. Поля рейса дальнего следования\n2. Плата за бельё\n0. Отмена\n";
     switch (core::io::inputInt(std::cin, "Выбор: ", "NightRoute::edit", 0, 2)) {
         case 1: LongDistanceRoute::edit(); break;
-        case 2: setBedLinenFee(core::io::inputDouble(std::cin, "Плата за бельё (новое значение): ", "NightRoute::bedLinenFee", 0.0)); break;
+        case 2: setBedLinenFee(core::io::toMoney(core::io::inputDouble(std::cin, "Плата за бельё, BYN (новое значение): ", "NightRoute::bedLinenFee", 0.0))); break;
         default: break;
     }
 }
 
 void NightRoute::writeText(std::ostream& os) const {
     LongDistanceRoute::writeText(os);
-    os << '\n' << bedLinenFee;
+    os << '\n' << core::io::formatMoney(bedLinenFee);
 }
 
 void NightRoute::readText(std::istream& is) {
     LongDistanceRoute::readText(is);
-    setBedLinenFee(core::io::inputDouble(is, "", "NightRoute::bedLinenFee", 0.0));
+    setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "", "NightRoute::bedLinenFee", 0.0)));
 }
 
 std::ostream& operator<<(std::ostream& os, const NightRoute& r) {
-    os << static_cast<const LongDistanceRoute&>(r);
-    core::io::printCell(os, core::io::formatDouble(r.bedLinenFee, 2), 8);
+    r.printTableRow(os);
     return os;
 }
 
 std::istream& operator>>(std::istream& is, NightRoute& r) {
     is >> static_cast<LongDistanceRoute&>(r);
-    r.setBedLinenFee(core::io::inputDouble(is, "Плата за бельё: ", "NightRoute::bedLinenFee", 0.0));
+    r.setBedLinenFee(core::io::toMoney(core::io::inputDouble(is, "Плата за бельё, BYN: ", "NightRoute::bedLinenFee", 0.0)));
     return is;
 }
 

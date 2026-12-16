@@ -6,12 +6,14 @@
 namespace domain {
 
 // Зональный пригородный рейс: число тарифных зон.
+// В цену зоны не входят: для зонального тарифа нужны зоны станций участка, а их у названий нет.
 class ZoneCommuterRoute : public CommuterRoute {
 public:
     ZoneCommuterRoute();
 
     RouteKind kind() const noexcept override;
     void printTableHeader(std::ostream& os) const override;
+    void printTableRow(std::ostream& os) const override;
     void edit() override;
 
     void writeText(std::ostream& os) const override;

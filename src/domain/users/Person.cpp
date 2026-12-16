@@ -56,7 +56,7 @@ void Person::setPassword(const std::string& password) {
 
 void Person::printTableHeader(std::ostream& os) const {
     os << '|';
-    core::io::printCell(os, "ID", 5);
+    core::io::printCell(os, "ID", 5, core::io::Align::Right);
     core::io::printCell(os, "Имя", 20);
     core::io::printCell(os, "Логин", 14);
 }
@@ -72,11 +72,15 @@ void Person::readText(std::istream& is) {
     setName(core::io::inputLine(is, "", "Person::name"));
 }
 
-std::ostream& operator<<(std::ostream& os, const Person& p) {
+void Person::printTableRow(std::ostream& os) const {
     os << '|';
-    core::io::printCell(os, std::to_string(p.id), 5);
-    core::io::printCell(os, p.name, 20);
-    core::io::printCell(os, p.login, 14);
+    core::io::printCell(os, std::to_string(id), 5, core::io::Align::Right);
+    core::io::printCell(os, name, 20);
+    core::io::printCell(os, login, 14);
+}
+
+std::ostream& operator<<(std::ostream& os, const Person& p) {
+    p.printTableRow(os);
     return os;
 }
 
@@ -117,4 +121,4 @@ void Person::edit(const LoginTaken& loginTaken) {
     }
 }
 
-} // namespace domain
+} // namespace domain

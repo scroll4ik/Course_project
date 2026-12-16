@@ -1,10 +1,10 @@
-// src/app/ScheduleManager.cpp
+    // src/app/ScheduleManager.cpp
 #include "app/ScheduleManager.hpp"
 
 #include <algorithm>
-#include <sstream>
+#include <set>
 #include <utility>
-#include <vector>
+#include <variant>
 
 #include "core/containers/CircularListAlgorithms.hpp"
 #include "core/exceptions/Exceptions.hpp"
@@ -14,6 +14,7 @@
 namespace app {
 
 using namespace domain;
+using core::io::Money;
 using Algorithms = core::CircularListAlgorithms;
 
 namespace {
@@ -39,32 +40,25 @@ typename Ring::value_type takeFrom(Ring& ring, int id) {
     return ring.removeCurrent();
 }
 
-template <typename T>
-void restoreFrom(T& item, const std::string& snapshot) {
+// Новый объект из снимка: если чтение упадёт, текущий объект не тронут
+std::unique_ptr<Route> restoreRoute(int tag, const std::string& snapshot) {
+    auto route = makeRoute(tag);
     std::istringstream in(snapshot);
-    item.readText(in);
-}
-
-template <typename Ring, typename Factory>
-void revert(Ring& ring, const LogRecord& record, Factory make) {
-    switch (record.operation) {
-        case Operation::Add:
-            takeFrom(ring, record.id);
-            break;
-        case Operation::Remove: {
-            auto item = make(record.tag);
-            restoreFrom(*item, record.snapshot);
-            ring.insert(std::move(item));
-            break;
-        }
-        case Operation::Edit:
-            if (auto* item = findIn(ring, record.id)) restoreFrom(*item, record.snapshot);
-            break;
-    }
+    route->readText(in);
+    return route;
 }
 
 core::ValidationException invalid(const std::string& message, const char* field) {
     return core::ValidationException(message, core::ErrorCode::ValueOutOfRange, field);
+}
+
+core::StorageException notFound(const char* message, const char* field) {
+    return core::StorageException(message, core::ErrorCode::NotFound, field);
+}
+
+core::StorageException conflict(const std::string& message) {
+    return core::StorageException("Конфликт данных: " + message, core::ErrorCode::DuplicateEntity,
+                                  "ScheduleManager::reloadAll");
 }
 
 } // namespace
@@ -73,24 +67,57 @@ ScheduleManager::ScheduleManager(std::string dataDir) : storage(std::move(dataDi
 
 // ---------- Файлы ----------
 
-void ScheduleManager::loadPersons() { storage.loadPersons(people); }
-void ScheduleManager::loadRoutes(RouteKind kind) { storage.loadRoutes(kind, routes); }
-
 void ScheduleManager::reloadAll() {
-    // Сначала читаем во временные кольца: при ошибке текущие данные не теряются
+    // Всё читаем во временные коллекции и проверяем; подменяем только после успеха
     PersonRing newPeople;
-    RouteRing newRoutes;
+    RouteRings newRoutes;
     storage.loadPersons(newPeople);
-    for (const RouteKind kind : kAllRouteKinds) storage.loadRoutes(kind, newRoutes);
+    for (const RouteKind kind : kAllRouteKinds) storage.loadRoutes(kind, newRoutes[ringIndex(kind)]);
+
+    std::set<int> routeIds;
+    for (const auto& ring : newRoutes) {
+        for (const auto& route : ring) {
+            if (!routeIds.insert(route->getId()).second) {
+                throw conflict("ID рейса " + std::to_string(route->getId()) + " встречается дважды");
+            }
+        }
+    }
+    std::set<int> personIds;
+    std::set<std::string> logins;
+    for (const auto& person : newPeople) {
+        if (!personIds.insert(person->getId()).second) {
+            throw conflict("ID пользователя " + std::to_string(person->getId()) + " встречается дважды");
+        }
+        if (!logins.insert(person->getLogin()).second) {
+            throw conflict("логин " + person->getLogin() + " встречается дважды");
+        }
+    }
+    std::set<int> ticketIds;
+    for (auto& [clientId, ticket] : storage.loadTickets()) {
+        auto* owner = dynamic_cast<Client*>(findIn(newPeople, clientId));
+        if (!owner) throw conflict("у билета " + std::to_string(ticket.id) + " нет клиента " + std::to_string(clientId));
+        if (!routeIds.count(ticket.routeId)) {
+            throw conflict("у билета " + std::to_string(ticket.id) + " нет рейса " + std::to_string(ticket.routeId));
+        }
+        if (!ticketIds.insert(ticket.id).second) {
+            throw conflict("ID билета " + std::to_string(ticket.id) + " встречается дважды");
+        }
+        owner->tickets.push_back(ticket);
+    }
+    std::time_t newNow = clock.now();
+    storage.loadClock(newNow);
 
     routes = std::move(newRoutes);
     people = std::move(newPeople);
+    clock.set(newNow);
     journal.clear();
 }
 
 void ScheduleManager::saveAll() const {
     storage.savePersons(people);
-    for (const RouteKind kind : kAllRouteKinds) storage.saveRoutes(kind, routes);
+    for (const RouteKind kind : kAllRouteKinds) storage.saveRoutes(kind, routes[ringIndex(kind)]);
+    storage.saveTickets(people);
+    storage.saveClock(clock.now());
 }
 
 bool ScheduleManager::ensureDefaultAdmin() {
@@ -126,99 +153,195 @@ void ScheduleManager::addPerson(std::unique_ptr<Person> person) {
 
 void ScheduleManager::removePerson(int id, int selfId) {
     if (id == selfId) throw invalid("Нельзя удалить самого себя", "Person::id");
-    if (!takeFrom(people, id)) {
-        throw core::StorageException("Пользователь не найден", core::ErrorCode::NotFound, "Person::id");
+    const auto* client = dynamic_cast<const Client*>(findPerson(id));
+    if (client && !client->tickets.empty()) {
+        throw invalid("У клиента есть билеты - удалить его нельзя", "Person::id");
     }
+    if (!takeFrom(people, id)) throw notFound("Пользователь не найден", "Person::id");
 }
 
 // ---------- Рейсы ----------
 
-Route* ScheduleManager::findRoute(int id) const { return findIn(routes, id); }
+Route* ScheduleManager::findRoute(int id) const {
+    for (const auto& ring : routes) {
+        if (Route* route = findIn(ring, id)) return route;
+    }
+    return nullptr;
+}
+
+std::unique_ptr<Route>* ScheduleManager::slotOf(int id) {
+    for (auto& ring : routes) {
+        for (auto& route : ring) {
+            if (route->getId() == id) return &route;
+        }
+    }
+    return nullptr;
+}
+
+std::unique_ptr<Route> ScheduleManager::takeRoute(int id) {
+    for (auto& ring : routes) {
+        if (auto route = takeFrom(ring, id)) return route;
+    }
+    return nullptr;
+}
+
+bool ScheduleManager::hasTickets(int routeId) const {
+    for (const auto& person : people) {
+        if (const auto* client = dynamic_cast<const Client*>(person.get())) {
+            for (const auto& ticket : client->tickets) {
+                if (ticket.routeId == routeId) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Срок действия билетов = время отправления рейса
+void ScheduleManager::syncTickets(const Route& route) {
+    for (auto& person : people) {
+        if (auto* client = dynamic_cast<Client*>(person.get())) {
+            for (auto& ticket : client->tickets) {
+                if (ticket.routeId == route.getId()) ticket.validUntil = route.getDeparture();
+            }
+        }
+    }
+}
 
 void ScheduleManager::addRoute(std::unique_ptr<Route> route) {
     if (findRoute(route->getId())) throw invalid("Рейс с таким ID уже существует", "Route::id");
-    const int id = route->getId();
-    routes.insert(std::move(route));
-    journal.push({Operation::Add, id, 0, ""});
+    journal.push(RouteRecord{Operation::Add, route->getId(), static_cast<int>(route->kind()), ""});
+    routes[ringIndex(route->kind())].insert(std::move(route));
 }
 
 void ScheduleManager::removeRoute(int id) {
     const Route* route = findRoute(id);
-    if (!route) throw core::StorageException("Рейс не найден", core::ErrorCode::NotFound, "Route::id");
-    journal.push({Operation::Remove, id, static_cast<int>(route->kind()), snapshotOf(*route)});
-    takeFrom(routes, id);
+    if (!route) throw notFound("Рейс не найден", "Route::id");
+    if (hasTickets(id)) throw invalid("На рейс проданы билеты - удалить его нельзя", "Route::id");
+    journal.push(RouteRecord{Operation::Remove, id, static_cast<int>(route->kind()), snapshotOf(*route)});
+    takeRoute(id);
 }
 
-void ScheduleManager::recordEdit(int id, const std::string& beforeSnapshot) {
-    journal.push({Operation::Edit, id, 0, beforeSnapshot});
+bool ScheduleManager::editRoute(int id) {
+    std::unique_ptr<Route>* slot = slotOf(id);
+    if (!slot) throw notFound("Рейс не найден", "Route::id");
+    Route& route = **slot;
+    const int tag = static_cast<int>(route.kind());
+    const std::string before = snapshotOf(route);
+    try {
+        route.edit();  // виртуальный вызов: каждый вид рейса правит свои поля
+        for (const auto& person : people) {  // проданные участки должны остаться в маршруте
+            const auto* client = dynamic_cast<const Client*>(person.get());
+            if (!client) continue;
+            for (const auto& ticket : client->tickets) {
+                if (ticket.routeId == id && !route.connects(ticket.from, ticket.to)) {
+                    throw invalid("Есть билет на участок " + ticket.from + " - " + ticket.to +
+                                  ", станции так менять нельзя", "Route::stations");
+                }
+            }
+        }
+    } catch (...) {
+        *slot = restoreRoute(tag, before);  // свежий объект из снимка «до»
+        throw;
+    }
+    if (snapshotOf(route) == before) return false;
+    journal.push(RouteRecord{Operation::Edit, id, tag, before});
+    syncTickets(route);
+    return true;
+}
+
+// ---------- Модельное время ----------
+
+void ScheduleManager::advanceTime(int minutes, int days) {
+    const std::time_t previous = clock.now();
+    const std::time_t next = core::time::addCalendar(previous, minutes, days);
+    journal.push(AdvanceTimeRecord{previous});
+    clock.set(next);
+}
+
+void ScheduleManager::setTime(std::time_t moment) {
+    journal.push(AdvanceTimeRecord{clock.now()});
+    clock.set(moment);
 }
 
 // ---------- Поиск и сортировка ----------
 
-double ScheduleManager::priceFor(const Route& route, const std::string& from, const std::string& to) const {
-    if (from.empty() || to.empty()) return route.priceBetween(route.getOrigin(), route.getDestination());
+Money ScheduleManager::priceFor(const Route& route, const std::string& from, const std::string& to) const {
+    if (from.empty() || to.empty()) return route.fullPrice();
     return route.priceBetween(from, to);
 }
 
 RouteView ScheduleManager::findRoutes(const RouteFilter& f, SortMode sortMode) const {
-    RouteView all;
-    for (const auto& route : routes) {
-        const Route* ptr = route.get();
-        all.insert(ptr);
-    }
-
-    RouteView view = Algorithms::filter(all, [this, &f](const Route* r) {
+    auto matches = [this, &f](const Route& r) {
+        if (!isActive(r)) return false;  // ушедшие рейсы скрыты из расписания
         if (!f.from.empty() && !f.to.empty()) {
-            if (!r->connects(f.from, f.to)) return false;
+            if (!r.connects(f.from, f.to)) return false;
         } else if (!f.from.empty() || !f.to.empty()) {
             const std::string& name = f.from.empty() ? f.to : f.from;
-            const auto& names = r->getStationNames();
+            const auto& names = r.getStationNames();
             if (std::find(names.begin(), names.end(), name) == names.end()) return false;
         }
-        if (!f.date.empty() && r->getDepartureDate() != f.date) return false;
-        if (!f.timeFrom.empty() && r->getDepartureTime() < f.timeFrom) return false;
-        if (f.minFreeSeats > 0 && !r->hasFreeSeats(f.minFreeSeats)) return false;
-        if (f.maxPrice > 0.0 && priceFor(*r, f.from, f.to) > f.maxPrice) return false;
-        if (f.kind != 0 && static_cast<int>(r->kind()) != f.kind) return false;
+        if (!f.date.empty() && core::time::formatDate(r.getDeparture()) != f.date) return false;
+        if (!f.timeFrom.empty() && core::time::formatTime(r.getDeparture()) < f.timeFrom) return false;
+        if (f.minFreeSeats > 0 && !r.hasFreeSeats(f.minFreeSeats)) return false;
+        if (f.maxPrice > 0 && priceFor(r, f.from, f.to) > f.maxPrice) return false;
         return true;
-    });
+    };
+
+    // Один проход: все кольца или только кольцо выбранного вида
+    RouteView view;
+    for (const RouteKind kind : kAllRouteKinds) {
+        if (f.kind != 0 && static_cast<int>(kind) != f.kind) continue;
+        for (const auto& route : routes[ringIndex(kind)]) {
+            if (matches(*route)) view.insert(route.get());
+        }
+    }
+    view.rotateNext();  // курсор на первом добавленном
 
     Algorithms::sort(view, [this, &f, sortMode](const Route* a, const Route* b) {
         if (sortMode == SortMode::ByPrice) {
-            const double pa = priceFor(*a, f.from, f.to);
-            const double pb = priceFor(*b, f.from, f.to);
+            const Money pa = priceFor(*a, f.from, f.to);
+            const Money pb = priceFor(*b, f.from, f.to);
             if (pa != pb) return pa < pb;
         }
         if (sortMode == SortMode::ByFreeSeats && a->getFreeSeats() != b->getFreeSeats()) {
             return a->getFreeSeats() > b->getFreeSeats();
         }
-        if (a->getDepartureDate() != b->getDepartureDate()) return a->getDepartureDate() < b->getDepartureDate();
-        return a->getDepartureTime() < b->getDepartureTime();
+        return a->getDeparture() < b->getDeparture();
     });
     return view;
 }
 
-RouteView ScheduleManager::upcomingRoutes(const std::string& date, const std::string& time,
-                                          std::size_t limit) const {
-    RouteFilter f;
-    RouteView sorted = findRoutes(f, SortMode::ByDeparture);
+RouteView ScheduleManager::upcomingRoutes(std::size_t limit) const {
     RouteView result;
-    for (const Route* r : sorted) {
+    for (const Route* r : findRoutes(RouteFilter{}, SortMode::ByDeparture)) {
         if (result.size() == limit) break;
-        const bool later = r->getDepartureDate() > date ||
-                           (r->getDepartureDate() == date && r->getDepartureTime() >= time);
-        if (later) result.insert(r);
+        result.insert(r);
     }
-    result.rotateNext();  // курсор на первом добавленном, чтобы обход шёл по возрастанию
+    result.rotateNext();
     return result;
 }
 
 // ---------- Билеты ----------
 
-double ScheduleManager::buyTicket(Client& client, int routeId, const std::string& from, const std::string& to,
-                                  int count) {
+int ScheduleManager::nextTicketId() const {
+    int maxId = 0;
+    for (const auto& person : people) {
+        if (const auto* client = dynamic_cast<const Client*>(person.get())) {
+            for (const auto& ticket : client->tickets) maxId = std::max(maxId, ticket.id);
+        }
+    }
+    return maxId + 1;
+}
+
+Money ScheduleManager::buyTicket(Client& client, int routeId, const std::string& from, const std::string& to,
+                                 int count) {
+    if (count <= 0) throw invalid("Количество мест должно быть больше нуля", "ScheduleManager::buyTicket");
     Route* route = findRoute(routeId);
-    if (!route) throw core::StorageException("Рейс не найден", core::ErrorCode::NotFound, "Route::id");
+    if (!route) throw notFound("Рейс не найден", "Route::id");
+    if (!isActive(*route)) {
+        throw core::StorageException("Рейс уже отправился", core::ErrorCode::BookingFailed,
+                                     "ScheduleManager::buyTicket");
+    }
     if (!route->connects(from, to)) {
         throw core::StorageException("Этот рейс не везёт между выбранными станциями",
                                      core::ErrorCode::BookingFailed, "ScheduleManager::buyTicket");
@@ -227,23 +350,66 @@ double ScheduleManager::buyTicket(Client& client, int routeId, const std::string
         throw core::StorageException("Недостаточно свободных мест", core::ErrorCode::NoFreeSeats,
                                      "ScheduleManager::buyTicket");
     }
-    const double total = priceFor(*route, from, to) * count;
+    const Money total = priceFor(*route, from, to) * count;
     if (client.getBalance() < total) {
         throw core::StorageException("Недостаточно средств на балансе", core::ErrorCode::BookingFailed,
                                      "ScheduleManager::buyTicket");
     }
-    route->bookSeats(count);
+
+    // Билет и запись журнала готовятся до изменения состояния
+    const Ticket ticket{nextTicketId(), routeId, now(), route->getDeparture(), from, to, count, total};
+    client.tickets.push_back(ticket);
+    try {
+        journal.push(BuyTicketRecord{client.getId(), routeId, ticket.id});
+    } catch (...) {
+        client.tickets.pop_back();
+        throw;
+    }
+    // Дальше исключений нет: сумма и места уже проверены
     client.setBalance(client.getBalance() - total);
-    journal.clear();  // откат правки рейса вернул бы старое число свободных мест
+    route->bookSeats(count);
     return total;
 }
 
 // ---------- Отмена ----------
 
+void ScheduleManager::revert(const RouteRecord& record) {
+    switch (record.operation) {
+        case Operation::Add:
+            takeRoute(record.id);
+            break;
+        case Operation::Remove: {
+            auto route = restoreRoute(record.tag, record.snapshot);
+            routes[ringIndex(route->kind())].insert(std::move(route));
+            break;
+        }
+        case Operation::Edit:
+            if (auto* slot = slotOf(record.id)) {
+                *slot = restoreRoute(record.tag, record.snapshot);
+                syncTickets(**slot);  // вернуть и срок действия билетов
+            }
+            break;
+    }
+}
+
+void ScheduleManager::revert(const BuyTicketRecord& record) {
+    auto* client = dynamic_cast<Client*>(findPerson(record.clientId));
+    if (!client) throw notFound("Клиент покупки не найден", "BuyTicketRecord::clientId");
+    auto it = std::find_if(client->tickets.begin(), client->tickets.end(),
+                           [&](const Ticket& t) { return t.id == record.ticketId; });
+    if (it == client->tickets.end()) throw notFound("Билет покупки не найден", "BuyTicketRecord::ticketId");
+    if (Route* route = findRoute(record.routeId)) route->releaseSeats(it->seats);
+    client->setBalance(client->getBalance() + it->paid);
+    client->tickets.erase(it);
+}
+
+void ScheduleManager::revert(const AdvanceTimeRecord& record) { clock.set(record.previous); }
+
 bool ScheduleManager::undoLast() {
     if (journal.empty()) return false;
-    const LogRecord record = journal.pop();
-    revert(routes, record, makeRoute);
+    // Сначала откат по последней записи, удаление записи - только после успеха
+    std::visit([this](const auto& record) { revert(record); }, journal.peek());
+    journal.pop();
     return true;
 }
 

@@ -2,10 +2,11 @@
 #include "domain/routes/ExpressCommuterRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
+
+using core::io::Align;
 
 ExpressCommuterRoute::ExpressCommuterRoute() : CommuterRoute(), surchargePercent(0.0) {}
 
@@ -19,13 +20,14 @@ void ExpressCommuterRoute::setSurchargePercent(double surchargePercent) {
 
 RouteKind ExpressCommuterRoute::kind() const noexcept { return RouteKind::ExpressCommuter; }
 
-double ExpressCommuterRoute::priceBetween(const std::string& from, const std::string& to) const {
-    return CommuterRoute::priceBetween(from, to) * (1.0 + surchargePercent / 100.0);
-}
-
 void ExpressCommuterRoute::printTableHeader(std::ostream& os) const {
     CommuterRoute::printTableHeader(os);
-    core::io::printCell(os, "Надбавка", 9);
+    core::io::printCell(os, "Надбавка", 8, Align::Right);
+}
+
+void ExpressCommuterRoute::printTableRow(std::ostream& os) const {
+    CommuterRoute::printTableRow(os);
+    core::io::printCell(os, core::io::formatDouble(surchargePercent, 1) + " %", 8, Align::Right);
 }
 
 void ExpressCommuterRoute::edit() {
@@ -48,8 +50,7 @@ void ExpressCommuterRoute::readText(std::istream& is) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ExpressCommuterRoute& r) {
-    os << static_cast<const CommuterRoute&>(r);
-    core::io::printCell(os, core::io::formatDouble(r.surchargePercent, 1) + " %", 9);
+    r.printTableRow(os);
     return os;
 }
 

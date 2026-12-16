@@ -5,14 +5,14 @@
 
 namespace domain {
 
-// Ночной рейс: плата за постельное бельё.
+// Ночной рейс: фиксированная доплата за постельное бельё.
 class NightRoute : public LongDistanceRoute {
 public:
     NightRoute();
 
     RouteKind kind() const noexcept override;
-    double priceBetween(const std::string& from, const std::string& to) const override;  // + плата за бельё
     void printTableHeader(std::ostream& os) const override;
+    void printTableRow(std::ostream& os) const override;
     void edit() override;
 
     void writeText(std::ostream& os) const override;
@@ -21,10 +21,13 @@ public:
     friend std::ostream& operator<<(std::ostream& os, const NightRoute& r);
     friend std::istream& operator>>(std::istream& is, NightRoute& r);
 
-private:
-    void setBedLinenFee(double bedLinenFee);
+protected:
+    Money fixedSurcharge() const noexcept override { return bedLinenFee; }
 
-    double bedLinenFee;
+private:
+    void setBedLinenFee(Money bedLinenFee);
+
+    Money bedLinenFee;  // копейки
 };
 
 } // namespace domain

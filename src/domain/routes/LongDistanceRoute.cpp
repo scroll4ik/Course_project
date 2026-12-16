@@ -2,10 +2,11 @@
 #include "domain/routes/LongDistanceRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
+
+using core::io::Align;
 
 LongDistanceRoute::LongDistanceRoute() : Route(), comfortClass(ComfortClass::Placart), carriageCount(1) {}
 
@@ -23,15 +24,21 @@ void LongDistanceRoute::setCarriageCount(int carriageCount) {
 
 RouteKind LongDistanceRoute::kind() const noexcept { return RouteKind::LongDistance; }
 
-double LongDistanceRoute::priceBetween(const std::string& from, const std::string& to) const {
-    static const double comfortRate[] = {0.0, 1.0, 1.5, 2.5};  // индекс - ComfortClass: плацкарт, купе, люкс
-    return Route::priceBetween(from, to) * comfortRate[static_cast<int>(comfortClass)];
+double LongDistanceRoute::comfortFactor() const noexcept {
+    static const double rate[] = {1.0, 1.0, 1.5, 2.5};  // индекс - ComfortClass: плацкарт, купе, люкс
+    return rate[static_cast<int>(comfortClass)];
 }
 
 void LongDistanceRoute::printTableHeader(std::ostream& os) const {
     Route::printTableHeader(os);
-    core::io::printCell(os, "Комфорт", 10);
-    core::io::printCell(os, "Вагоны", 7);
+    core::io::printCell(os, "Комфорт", 8);
+    core::io::printCell(os, "Вагоны", 6, Align::Right);
+}
+
+void LongDistanceRoute::printTableRow(std::ostream& os) const {
+    Route::printTableRow(os);
+    core::io::printCell(os, comfortClassToString(comfortClass), 8);
+    core::io::printCell(os, std::to_string(carriageCount), 6, Align::Right);
 }
 
 void LongDistanceRoute::edit() {
@@ -56,9 +63,7 @@ void LongDistanceRoute::readText(std::istream& is) {
 }
 
 std::ostream& operator<<(std::ostream& os, const LongDistanceRoute& r) {
-    os << static_cast<const Route&>(r);
-    core::io::printCell(os, comfortClassToString(r.comfortClass), 10);
-    core::io::printCell(os, std::to_string(r.carriageCount), 7);
+    r.printTableRow(os);
     return os;
 }
 

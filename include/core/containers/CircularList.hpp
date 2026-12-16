@@ -158,25 +158,14 @@ private:
         ++count;
     }
 
+    // Копия строится во временном кольце: если копирование элемента бросит исключение,
+    // временное кольцо освободит уже созданные узлы, а *this останется пустым
     void cloneFrom(const CircularList& other) {
-        if (other.current == nullptr) return;
-
-        Node* first = new Node(other.current->data);
-        Node* prev = first;
-        Node* src = other.current->next;
-        for (std::size_t i = 1; i < other.count; ++i) {
-            Node* node = new Node(src->data);
-            node->prev = prev;
-            prev->next = node;
-            prev = node;
-            src = src->next;
-        }
-        prev->next = first;
-        first->prev = prev;
-
-        current = first;
-        count = other.count;
+        CircularList tmp;
+        for (const T& value : other) tmp.insert(value);  // порядок обхода от курсора other
+        tmp.rotateNext();                                // insert сдвигает курсор на последний - вернуть на первый
+        swap(tmp);
     }
 };
 
-} // namespace core
+} // namespace core

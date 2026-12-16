@@ -2,10 +2,11 @@
 #include "domain/routes/HighSpeedRoute.hpp"
 
 #include "core/exceptions/Exceptions.hpp"
-#include "core/io/Format.hpp"
 #include "core/io/SafeInput.hpp"
 
 namespace domain {
+
+using core::io::Align;
 
 HighSpeedRoute::HighSpeedRoute() : LongDistanceRoute(), speedMultiplier(1.0) {}
 
@@ -19,13 +20,14 @@ void HighSpeedRoute::setSpeedMultiplier(double speedMultiplier) {
 
 RouteKind HighSpeedRoute::kind() const noexcept { return RouteKind::HighSpeed; }
 
-double HighSpeedRoute::priceBetween(const std::string& from, const std::string& to) const {
-    return LongDistanceRoute::priceBetween(from, to) * speedMultiplier;
-}
-
 void HighSpeedRoute::printTableHeader(std::ostream& os) const {
     LongDistanceRoute::printTableHeader(os);
-    core::io::printCell(os, "Коэф.", 6);
+    core::io::printCell(os, "Коэф.", 5, Align::Right);
+}
+
+void HighSpeedRoute::printTableRow(std::ostream& os) const {
+    LongDistanceRoute::printTableRow(os);
+    core::io::printCell(os, core::io::formatDouble(speedMultiplier, 2), 5, Align::Right);
 }
 
 void HighSpeedRoute::edit() {
@@ -48,8 +50,7 @@ void HighSpeedRoute::readText(std::istream& is) {
 }
 
 std::ostream& operator<<(std::ostream& os, const HighSpeedRoute& r) {
-    os << static_cast<const LongDistanceRoute&>(r);
-    core::io::printCell(os, core::io::formatDouble(r.speedMultiplier, 2), 6);
+    r.printTableRow(os);
     return os;
 }
 
