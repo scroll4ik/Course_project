@@ -12,7 +12,8 @@ namespace domain {
 
 // Одна покупка: несколько мест на участке рейса. Рейс хранится по ID, а не указателем.
 // Уплаченная сумма фиксируется при покупке и не пересчитывается.
-struct Ticket {
+class Ticket {
+public:
     int id = 0;
     int routeId = 0;
     std::time_t purchasedAt = 0;
