@@ -1,4 +1,3 @@
-// include/app/ScheduleManager.hpp
 #pragma once
 
 #include <cstddef>
@@ -33,8 +32,6 @@ struct RouteFilter {
     int kind = 0;  // 1..6 = RouteKind
 };
 
-// Единый менеджер: хранит все данные и модельные часы, ищет, продаёт билеты и откатывает действия.
-// Ввода с клавиатуры и печати здесь нет - кроме вызова виртуального Route::edit().
 class ScheduleManager {
 public:
     explicit ScheduleManager(std::string dataDir);
@@ -88,29 +85,22 @@ public:
     core::io::Money buyTicket(domain::Client& client, int routeId, const std::string& from,
                               const std::string& to, int count);
 
-    // Клиент возвращает свой билет: деньги и места возвращаются, билет удаляется.
-    // Вернуть можно только билет на рейс, который ещё не отправился. Возвращает сумму возврата
     core::io::Money cancelTicket(domain::Client& client, int ticketId);
-
     // ---------- Отмена ----------
     bool undoLast();
     const ActionLog& getJournal() const noexcept;
-
     // ---------- Только чтение для вывода ----------
     const domain::PersonRing& getPeople() const noexcept;
     const domain::RouteRings& getRoutes() const noexcept;
-
 private:
     std::unique_ptr<domain::Route>* slotOf(int routeId);
     std::unique_ptr<domain::Route> takeRoute(int routeId);
     bool hasTickets(int routeId) const;
     void syncTickets(const domain::Route& route);
     int nextTicketId() const;
-
     void revert(const RouteRecord& record);
     void revert(const BuyTicketRecord& record);
     void revert(const AdvanceTimeRecord& record);
-
     storage::ScheduleStorage storage;
     domain::PersonRing people;
     domain::RouteRings routes;

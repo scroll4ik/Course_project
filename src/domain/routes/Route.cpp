@@ -40,55 +40,79 @@ std::time_t readDeparture(std::istream& is, const char* datePrompt, const char* 
 
 Route::Route() = default;
 
-int Route::getId() const noexcept { return data.id; }
-const std::string& Route::getTrainName() const noexcept { return data.trainName; }
-const std::vector<std::string>& Route::getStationNames() const noexcept { return data.stationNames; }
+int Route::getId() const noexcept { return id; }
+const std::string& Route::getTrainName() const noexcept { return trainName; }
+const std::vector<std::string>& Route::getStationNames() const noexcept { return stationNames; }
 
 const std::string& Route::getOrigin() const {
-    if (data.stationNames.empty()) {
+    if (stationNames.empty()) {
         throw core::StorageException("У рейса ещё нет станций", core::ErrorCode::ContainerEmpty, "Route::getOrigin");
     }
-    return data.stationNames.front();
+    return stationNames.front();
 }
 
 const std::string& Route::getDestination() const {
-    if (data.stationNames.empty()) {
+    if (stationNames.empty()) {
         throw core::StorageException("У рейса ещё нет станций", core::ErrorCode::ContainerEmpty, "Route::getDestination");
     }
-    return data.stationNames.back();
+    return stationNames.back();
 }
 
-std::time_t Route::getDeparture() const noexcept { return data.departure; }
-bool Route::isSeatAccounting() const noexcept { return data.seatAccounting; }
-int Route::getTotalSeats() const noexcept { return data.totalSeats; }
-int Route::getFreeSeats() const noexcept { return data.freeSeats; }
+std::time_t Route::getDeparture() const noexcept { return departure; }
+bool Route::isSeatAccounting() const noexcept { return seatAccounting; }
+int Route::getTotalSeats() const noexcept { return totalSeats; }
+int Route::getFreeSeats() const noexcept { return freeSeats; }
 
-// Инвариант рейса целиком: ID, поезд, не меньше двух уникальных станций и согласованные места
-void Route::validate(const Data& d) {
+double Route::getSpeed() const noexcept { return speed; }
+
+void Route::setId(int value) {
+    if (value <= 0) throw invalid("ID маршрута должен быть положительным", core::ErrorCode::NonPositiveValue, "Route::id");
+    id = value;
+}
+
+void Route::setTrainName(const std::string& value) {
+    if (value.empty()) throw invalid("Название поезда не может быть пустым", core::ErrorCode::EmptyValue, "Route::trainName");
+    trainName = value;
+}
+
+void Route::setSpeed(double value) {
+    if (value <= 0.0) throw invalid("Скорость поезда должна быть больше нуля", core::ErrorCode::NonPositiveValue, "Route::speed");
+    speed = value;
+}
+
+// Не меньше двух станций, названия непустые и не повторяются
+void Route::setStationNames(const std::vector<std::string>& value) {
     using core::ErrorCode;
-    if (d.id <= 0) throw invalid("ID маршрута должен быть положительным", ErrorCode::NonPositiveValue, "Route::id");
-    if (d.trainName.empty()) throw invalid("Название поезда не может быть пустым", ErrorCode::EmptyValue, "Route::trainName");
-    if (d.speed <= 0.0) throw invalid("Скорость поезда должна быть больше нуля", ErrorCode::NonPositiveValue, "Route::speed");
-    if (d.stationNames.size() < 2) {
+    if (value.size() < 2) {
         throw invalid("В маршруте должно быть не меньше двух станций", ErrorCode::ValueOutOfRange, "Route::stations");
     }
-    for (auto it = d.stationNames.begin(); it != d.stationNames.end(); ++it) {
+    for (auto it = value.begin(); it != value.end(); ++it) {
         if (it->empty()) throw invalid("Пустое название станции", ErrorCode::EmptyValue, "Route::stations");
-        if (std::find(it + 1, d.stationNames.end(), *it) != d.stationNames.end()) {
+        if (std::find(it + 1, value.end(), *it) != value.end()) {
             throw invalid("Станция «" + *it + "» повторяется в маршруте", ErrorCode::ValueOutOfRange, "Route::stations");
         }
     }
-    if (!d.seatAccounting && (d.totalSeats != 0 || d.freeSeats != 0)) {
+    stationNames = value;
+}
+
+void Route::setDeparture(std::time_t value) noexcept { departure = value; }
+
+void Route::setSeats(bool accounting, int total, int free) {
+    using core::ErrorCode;
+    if (!accounting && (total != 0 || free != 0)) {
         throw invalid("Учёт мест отключён, а места заданы", ErrorCode::ValueOutOfRange, "Route::totalSeats");
     }
-    if (d.seatAccounting && d.totalSeats <= 0) {
+    if (accounting && total <= 0) {
         throw invalid("При включённом учёте мест их число должно быть больше нуля",
                       ErrorCode::NonPositiveValue, "Route::totalSeats");
     }
-    if (d.freeSeats < 0 || d.freeSeats > d.totalSeats) {
+    if (free < 0 || free > total) {
         throw invalid("Свободных мест должно быть от 0 до общего числа мест", ErrorCode::ValueOutOfRange,
                       "Route::freeSeats");
     }
+    seatAccounting = accounting;
+    totalSeats = total;
+    freeSeats = free;
 }
 
 // Число станций, затем по одному названию на строку; interactive - с подсказкой для каждой
@@ -103,17 +127,17 @@ std::vector<std::string> Route::readStationNames(std::istream& is, const char* c
 }
 
 std::size_t Route::indexOf(const std::string& name) const noexcept {
-    for (std::size_t i = 0; i < data.stationNames.size(); ++i) {
-        if (data.stationNames[i] == name) return i;
+    for (std::size_t i = 0; i < stationNames.size(); ++i) {
+        if (stationNames[i] == name) return i;
     }
-    return data.stationNames.size();
+    return stationNames.size();
 }
 
 // Обе станции есть в цепочке, и отправление стоит раньше прибытия
 bool Route::connects(const std::string& from, const std::string& to) const noexcept {
     const std::size_t a = indexOf(from);
     const std::size_t b = indexOf(to);
-    return a < b && b < data.stationNames.size();
+    return a < b && b < stationNames.size();
 }
 
 // Число перегонов - разность индексов; километраж и скорость в тариф не входят.
@@ -132,7 +156,7 @@ Money Route::priceBetween(const std::string& from, const std::string& to) const 
 Money Route::fullPrice() const { return priceBetween(getOrigin(), getDestination()); }
 
 bool Route::hasFreeSeats(int count) const noexcept {
-    return !data.seatAccounting || data.freeSeats >= count;
+    return !seatAccounting || freeSeats >= count;
 }
 
 void Route::writeExtra(std::ostream&) const {}
@@ -146,15 +170,15 @@ void Route::bookSeats(int count) {
         throw core::ValidationException("Число бронируемых мест должно быть больше нуля",
                                         core::ErrorCode::NonPositiveValue, "Route::bookSeats");
     }
-    if (!data.seatAccounting) return;
-    if (count > data.freeSeats) {
+    if (!seatAccounting) return;
+    if (count > freeSeats) {
         throw core::AppException("Недостаточно свободных мест", core::ErrorCode::NoFreeSeats, "Route::bookSeats");
     }
-    data.freeSeats -= count;
+    freeSeats -= count;
 }
 
 void Route::releaseSeats(int count) noexcept {
-    if (data.seatAccounting) data.freeSeats = std::min(data.totalSeats, data.freeSeats + count);
+    if (seatAccounting) freeSeats = std::min(totalSeats, freeSeats + count);
 }
 
 void Route::printTableHeader(std::ostream& os) const {
@@ -173,20 +197,20 @@ void Route::printTableHeader(std::ostream& os) const {
 
 void Route::printTableRow(std::ostream& os) const {
     os << '|';
-    core::io::printCell(os, std::to_string(data.id), 5, Align::Right);
-    core::io::printCell(os, data.trainName, 18);
-    core::io::printCell(os, core::io::formatDouble(data.speed, 0), 5, Align::Right);
+    core::io::printCell(os, std::to_string(id), 5, Align::Right);
+    core::io::printCell(os, trainName, 18);
+    core::io::printCell(os, core::io::formatDouble(speed, 0), 5, Align::Right);
     core::io::printCell(os, getOrigin(), 16);
     core::io::printCell(os, getDestination(), 16);
-    core::io::printCell(os, std::to_string(data.stationNames.size()), 7, Align::Right);
-    core::io::printCell(os, core::time::formatDate(data.departure), 10);
-    core::io::printCell(os, core::time::formatTime(data.departure), 5);
+    core::io::printCell(os, std::to_string(stationNames.size()), 7, Align::Right);
+    core::io::printCell(os, core::time::formatDate(departure), 10);
+    core::io::printCell(os, core::time::formatTime(departure), 5);
     core::io::printCell(os, core::io::formatMoney(fullPrice()), 9, Align::Right);
-    if (!data.seatAccounting) {
+    if (!seatAccounting) {
         core::io::printCell(os, "-", 9, Align::Right, core::io::Style::Muted);
     } else {
-        core::io::printCell(os, std::to_string(data.freeSeats) + "/" + std::to_string(data.totalSeats), 9,
-                            Align::Right, data.freeSeats == 0 ? core::io::Style::Warning : core::io::Style::Muted);
+        core::io::printCell(os, std::to_string(freeSeats) + "/" + std::to_string(totalSeats), 9,
+                            Align::Right, freeSeats == 0 ? core::io::Style::Warning : core::io::Style::Muted);
     }
 }
 
@@ -196,19 +220,14 @@ std::ostream& operator<<(std::ostream& os, const Route& r) {
 }
 
 std::istream& operator>>(std::istream& is, Route& r) {
-    Route::Data d;
-    d.id = core::io::inputInt(is, "Введите ID маршрута: ", "Route::id");
-    d.trainName = core::io::inputLine(is, "Название поезда: ", "Route::trainName");
-    d.speed = core::io::inputDouble(is, "Скорость поезда (км/ч): ", "Route::speed", 1.0);
-    d.stationNames = Route::readStationNames(is, "Сколько станций в маршруте (минимум 2): ", true);
-    d.departure = readDeparture(is, "Дата отправления (ГГГГ-ММ-ДД): ", "Время отправления (ЧЧ:ММ): ");
-    d.seatAccounting = core::io::inputBool(is, "Учитывать места (1 - да, 0 - нет): ", "Route::seatAccounting");
-    if (d.seatAccounting) {
-        d.totalSeats = core::io::inputInt(is, "Количество мест: ", "Route::totalSeats", 1);
-        d.freeSeats = d.totalSeats;
-    }
-    Route::validate(d);
-    r.data = d;
+    r.setId(core::io::inputInt(is, "Введите ID маршрута: ", "Route::id"));
+    r.setTrainName(core::io::inputLine(is, "Название поезда: ", "Route::trainName"));
+    r.setSpeed(core::io::inputDouble(is, "Скорость поезда (км/ч): ", "Route::speed", 1.0));
+    r.setStationNames(Route::readStationNames(is, "Сколько станций в маршруте (минимум 2): ", true));
+    r.setDeparture(readDeparture(is, "Дата отправления (ГГГГ-ММ-ДД): ", "Время отправления (ЧЧ:ММ): "));
+    const bool accounting = core::io::inputBool(is, "Учитывать места (1 - да, 0 - нет): ", "Route::seatAccounting");
+    const int total = accounting ? core::io::inputInt(is, "Количество мест: ", "Route::totalSeats", 1) : 0;
+    r.setSeats(accounting, total, total);
     return is;
 }
 
@@ -217,34 +236,34 @@ std::istream& operator>>(std::istream& is, Route& r) {
 // станция 1 -> станция 2 -> ... -> станция n
 void Route::writeText(std::ostream& os) const {
     using core::io::kColumnSep;
-    os << data.id << kColumnSep << core::io::cleanCell(data.trainName) << kColumnSep << data.speed << kColumnSep
-       << (data.seatAccounting ? 1 : 0) << kColumnSep << data.totalSeats << kColumnSep << data.freeSeats << kColumnSep
-       << core::time::formatDate(data.departure) << kColumnSep << core::time::formatTime(data.departure);
+    os << id << kColumnSep << core::io::cleanCell(trainName) << kColumnSep << speed << kColumnSep
+       << (seatAccounting ? 1 : 0) << kColumnSep << totalSeats << kColumnSep << freeSeats << kColumnSep
+       << core::time::formatDate(departure) << kColumnSep << core::time::formatTime(departure);
     writeExtra(os);
     os << '\n';
-    for (std::size_t i = 0; i < data.stationNames.size(); ++i) {
-        os << (i ? " -> " : "") << core::io::cleanCell(data.stationNames[i]);
+    for (std::size_t i = 0; i < stationNames.size(); ++i) {
+        os << (i ? " -> " : "") << core::io::cleanCell(stationNames[i]);
     }
 }
 
 void Route::readText(std::istream& is) {
     core::io::RowReader row(core::io::readRowLine(is, "Route::row"));
-    Data d;
-    d.id = row.nextInt("Route::id");
-    d.trainName = row.next("Route::trainName");
-    d.speed = row.nextDouble("Route::speed");
-    d.seatAccounting = row.nextInt("Route::seatAccounting", 0, 1) == 1;
-    d.totalSeats = row.nextInt("Route::totalSeats", 0);
-    d.freeSeats = row.nextInt("Route::freeSeats", 0);
+    setId(row.nextInt("Route::id"));
+    setTrainName(row.next("Route::trainName"));
+    setSpeed(row.nextDouble("Route::speed"));
+    const bool accounting = row.nextInt("Route::seatAccounting", 0, 1) == 1;
+    const int total = row.nextInt("Route::totalSeats", 0);
+    const int free = row.nextInt("Route::freeSeats", 0);
+    setSeats(accounting, total, free);
     const std::string date = row.next("Route::departureDate");
-    d.departure = core::time::parseDateTime(date, row.next("Route::departureTime"));
+    setDeparture(core::time::parseDateTime(date, row.next("Route::departureTime")));
     readExtra(row);
 
     core::io::RowReader chain(core::io::readRowLine(is, "Route::stations"), "->");
-    do d.stationNames.push_back(chain.next("Route::stationName"));
+    std::vector<std::string> names;
+    do names.push_back(chain.next("Route::stationName"));
     while (chain.hasNext());
-    validate(d);
-    data = d;
+    setStationNames(names);
 }
 
 // ---------------------------------------------------------------- edit
@@ -252,32 +271,28 @@ void Route::readText(std::istream& is) {
 void Route::edit() {
     std::cout << "Что изменить:\n1. Дату и время отправления\n2. Количество мест\n"
                  "3. Название поезда\n4. Скорость\n5. Цепочку станций\n0. Отмена\n";
-    Data d = data;
     switch (core::io::inputInt(std::cin, "Выбор: ", "Route::edit", 0, 5)) {
         case 1:
-            d.departure = readDeparture(std::cin, "Новая дата (ГГГГ-ММ-ДД): ", "Новое время (ЧЧ:ММ): ");
+            setDeparture(readDeparture(std::cin, "Новая дата (ГГГГ-ММ-ДД): ", "Новое время (ЧЧ:ММ): "));
             break;
         case 2: {
-            if (!d.seatAccounting) {
+            if (!isSeatAccounting()) {
                 std::cout << "На этом рейсе места не учитываются.\n";
                 return;
             }
-            const int booked = d.totalSeats - d.freeSeats;
+            const int booked = getTotalSeats() - getFreeSeats();
             const int total = core::io::inputInt(std::cin, "Новое количество мест: ", "Route::totalSeats", 1);
             if (total < booked) {
                 throw invalid("Мест меньше, чем уже куплено", core::ErrorCode::ValueOutOfRange, "Route::totalSeats");
             }
-            d.totalSeats = total;
-            d.freeSeats = total - booked;
+            setSeats(true, total, total - booked);
             break;
         }
-        case 3: d.trainName = core::io::inputLine(std::cin, "Новое название поезда: ", "Route::trainName"); break;
-        case 4: d.speed = core::io::inputDouble(std::cin, "Новая скорость (км/ч): ", "Route::speed", 1.0); break;
-        case 5: d.stationNames = readStationNames(std::cin, "Сколько станций (минимум 2): ", true); break;
+        case 3: setTrainName(core::io::inputLine(std::cin, "Новое название поезда: ", "Route::trainName")); break;
+        case 4: setSpeed(core::io::inputDouble(std::cin, "Новая скорость (км/ч): ", "Route::speed", 1.0)); break;
+        case 5: setStationNames(readStationNames(std::cin, "Сколько станций (минимум 2): ", true)); break;
         default: return;
     }
-    validate(d);
-    data = d;
 }
 
 } // namespace domain

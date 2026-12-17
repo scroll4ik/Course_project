@@ -52,6 +52,15 @@ public:
     bool isSeatAccounting() const noexcept;
     int getTotalSeats() const noexcept;
     int getFreeSeats() const noexcept;
+    double getSpeed() const noexcept;
+
+    // Каждый сеттер проверяет своё значение; места задаются вместе, так как зависят друг от друга
+    void setId(int value);
+    void setTrainName(const std::string& value);
+    void setSpeed(double value);
+    void setStationNames(const std::vector<std::string>& value);
+    void setDeparture(std::time_t value) noexcept;
+    void setSeats(bool accounting, int total, int free);
 
     // Есть ли в цепочке обе станции и идёт ли рейс от первой ко второй
     bool connects(const std::string& from, const std::string& to) const noexcept;
@@ -86,23 +95,17 @@ protected:
     virtual Money fixedSurcharge() const noexcept;
 
 private:
-    // Поля базового рейса. Ввод, чтение и правка собирают новое значение во временной копии,
-    // проверяют его целиком и только потом присваивают - объект не бывает заполнен наполовину
-    struct Data {
-        int id = 0;
-        std::string trainName = "Поезд";
-        double speed = 1.0;
-        std::vector<std::string> stationNames;
-        std::time_t departure = 0;
-        bool seatAccounting = true;
-        int totalSeats = 0;
-        int freeSeats = 0;
-    };
-    static void validate(const Data& d);
     static std::vector<std::string> readStationNames(std::istream& is, const char* countPrompt, bool interactive);
     std::size_t indexOf(const std::string& name) const noexcept;
 
-    Data data;
+    int id = 0;
+    std::string trainName = "Поезд";
+    double speed = 1.0;
+    std::vector<std::string> stationNames;
+    std::time_t departure = 0;
+    bool seatAccounting = true;
+    int totalSeats = 0;
+    int freeSeats = 0;
 };
 
 } // namespace domain

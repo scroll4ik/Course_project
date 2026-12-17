@@ -20,7 +20,6 @@ int main() {
     app::ScheduleManager manager("data");
     try {
         manager.reloadAll();
-        std::cout << "Загружено: пользователей " << manager.getPeople().size() << ".\n";
     } catch (const std::exception& ex) {
         ui::printError(std::string("данные не загружены: ") + ex.what());
     }
